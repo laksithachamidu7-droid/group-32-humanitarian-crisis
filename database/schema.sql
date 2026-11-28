@@ -70,7 +70,7 @@ CREATE TABLE Shelters (
     Latitude DECIMAL(10,7) NULL,
     Longitude DECIMAL(10,7) NULL,
     Capacity INT NOT NULL,
-    CurrentOccupancy INT NULL DEFAULT 0,
+    CurrentOccupancy INT NOT NULL DEFAULT 0,
 
     CONSTRAINT CK_Shelters_Capacity
         CHECK (Capacity >= 0),
