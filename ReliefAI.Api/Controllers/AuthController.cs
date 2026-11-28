@@ -6,6 +6,7 @@ using ReliefAI.Api.DTOs;
 using ReliefAI.Api.Models;
 using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
+using System.Security.Cryptography;
 using System.Text;
 using Microsoft.IdentityModel.Tokens;
 
@@ -20,33 +21,39 @@ public class AuthController : ControllerBase
     private readonly IConfiguration _configuration;
 
     public AuthController(
-    ReliefAIDbContext context,
-    IPasswordHasher<User> passwordHasher,
-    IConfiguration configuration)
+        ReliefAIDbContext context,
+        IPasswordHasher<User> passwordHasher,
+        IConfiguration configuration)
     {
         _context = context;
         _passwordHasher = passwordHasher;
         _configuration = configuration;
     }
 
+    // Register a new user
     [HttpPost("register")]
     public async Task<IActionResult> Register(RegisterRequest request)
     {
         var email = request.Email.Trim().ToLowerInvariant();
 
         var existingUser = await _context.Users
-        .FirstOrDefaultAsync(u => u.Email == email);
+            .FirstOrDefaultAsync(u => u.Email == email);
 
         if (existingUser != null)
         {
-            return Conflict(new { message = "Email already registered." });
+            return Conflict(new
+            {
+                message = "Email already registered."
+            });
         }
 
         // Allow only Victim, Volunteer and Donor roles
         var allowedRoles = new[] { "Victim", "Volunteer", "Donor" };
 
         var selectedRole = allowedRoles.FirstOrDefault(
-            r => r.Equals(request.Role.Trim(), StringComparison.OrdinalIgnoreCase)
+            r => r.Equals(
+                request.Role.Trim(),
+                StringComparison.OrdinalIgnoreCase)
         );
 
         if (selectedRole == null)
@@ -99,7 +106,8 @@ public class AuthController : ControllerBase
             }
 
             // Log the actual error for debugging
-            Console.WriteLine($"Database error during registration: {ex.Message}");
+            Console.WriteLine(
+                $"Database error during registration: {ex.Message}");
 
             return StatusCode(500, new
             {
@@ -116,14 +124,16 @@ public class AuthController : ControllerBase
             role = role.RoleName
         });
     }
+
+    // User login
     [HttpPost("login")]
     public async Task<IActionResult> Login(LoginRequest request)
     {
         var email = request.Email.Trim().ToLowerInvariant();
 
         var user = await _context.Users
-        .Include(u => u.Role)
-        .FirstOrDefaultAsync(u => u.Email == email);
+            .Include(u => u.Role)
+            .FirstOrDefaultAsync(u => u.Email == email);
 
         if (user == null)
         {
@@ -147,7 +157,8 @@ public class AuthController : ControllerBase
             });
         }
 
-        if (verification == PasswordVerificationResult.SuccessRehashNeeded)
+        if (verification ==
+            PasswordVerificationResult.SuccessRehashNeeded)
         {
             user.PasswordHash = _passwordHasher.HashPassword(
                 user,
@@ -158,15 +169,27 @@ public class AuthController : ControllerBase
         }
 
         var claims = new List<Claim>
-    {
-        new Claim(ClaimTypes.NameIdentifier, user.UserId.ToString()),
-        new Claim(ClaimTypes.Name, user.FullName),
-        new Claim(ClaimTypes.Email, user.Email),
-        new Claim(ClaimTypes.Role, user.Role.RoleName)
-    };
+        {
+            new Claim(
+                ClaimTypes.NameIdentifier,
+                user.UserId.ToString()),
+
+            new Claim(
+                ClaimTypes.Name,
+                user.FullName),
+
+            new Claim(
+                ClaimTypes.Email,
+                user.Email),
+
+            new Claim(
+                ClaimTypes.Role,
+                user.Role.RoleName)
+        };
 
         var key = new SymmetricSecurityKey(
-            Encoding.UTF8.GetBytes(_configuration["Jwt:SecretKey"]!)
+            Encoding.UTF8.GetBytes(
+                _configuration["Jwt:SecretKey"]!)
         );
 
         var credentials = new SigningCredentials(
@@ -201,9 +224,34 @@ public class AuthController : ControllerBase
             }
         });
     }
+
+    // Secure initial admin account setup
     [HttpPost("setup-admin")]
-    public async Task<IActionResult> SetupAdmin(CreateAdminRequest request)
+    public async Task<IActionResult> SetupAdmin(
+        CreateAdminRequest request,
+        [FromHeader(Name = "X-Admin-Setup-Key")] string? setupKey)
     {
+        // Retrieve the configured admin setup secret
+        var configuredKey = _configuration["AdminSetup:SecretKey"];
+
+        // Disable admin setup if the secret is not configured
+        if (string.IsNullOrWhiteSpace(configuredKey))
+        {
+            return NotFound();
+        }
+
+        // Validate the provided setup secret securely
+        if (string.IsNullOrWhiteSpace(setupKey) ||
+            !CryptographicOperations.FixedTimeEquals(
+                Encoding.UTF8.GetBytes(configuredKey),
+                Encoding.UTF8.GetBytes(setupKey)))
+        {
+            return Unauthorized(new
+            {
+                message = "Invalid or missing admin setup key."
+            });
+        }
+
         // Check whether an admin already exists
         bool adminExists = await _context.Users
             .AnyAsync(u => u.Role.RoleName == "Admin");
@@ -219,7 +267,7 @@ public class AuthController : ControllerBase
         var email = request.Email.Trim().ToLowerInvariant();
 
         var existingUser = await _context.Users
-        .FirstOrDefaultAsync(u => u.Email == email);
+            .FirstOrDefaultAsync(u => u.Email == email);
 
         if (existingUser != null)
         {
@@ -269,7 +317,8 @@ public class AuthController : ControllerBase
                 });
             }
 
-            Console.WriteLine($"Database error during admin setup: {ex.Message}");
+            Console.WriteLine(
+                $"Database error during admin setup: {ex.Message}");
 
             return StatusCode(500, new
             {
