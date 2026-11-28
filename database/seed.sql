@@ -3,8 +3,7 @@ GO
 SET NOCOUNT ON;
 SET XACT_ABORT ON;
 
-BEGIN TRY
-    BEGIN TRANSACTION;
+BEGIN TRANSACTION;
 
 -- Insert Roles
 IF NOT EXISTS (SELECT 1 FROM Roles WHERE RoleName = 'Admin')
@@ -74,7 +73,7 @@ IF NOT EXISTS (SELECT 1 FROM Users WHERE Email = 'admin@example.com')
         (FullName, Email, Phone, PasswordHash, RoleId)
     SELECT
         'Admin User',
-        'admin@example.com,
+        'admin@example.com',
         '0711111111',
         'AQAAAAIAAYagAAAAEN3101szoMmdaeMO/X8OgMz5GQGusis2lb5otg+qX8UbzwFCBsH48lH7HDIgxglzJQ==',
         RoleId
@@ -221,7 +220,6 @@ WHERE ResourceName = 'Drinking Water';
 SELECT @RequestId = RequestId
 FROM AssistanceRequests
 -- Drinking Water -> Drinking Water request
-...
 WHERE UserId = @VictimId
   AND HelpType = 'Drinking Water'
   AND Location = 'Gampaha';
@@ -495,14 +493,7 @@ IF NOT EXISTS (
 )
     INSERT INTO Notifications (UserId, Message)
     VALUES (@DonorId, 'Thank you for supporting Relief AI.');
-GO
-
 -- Insert Audit Logs
-DECLARE @AdminId INT;
-DECLARE @VictimId INT;
-DECLARE @VolunteerUserId INT;
-DECLARE @DonorId INT;
-
 SELECT @AdminId = UserId FROM Users WHERE Email = 'admin@example.com';
 SELECT @VictimId = UserId FROM Users WHERE Email = 'nimal@example.com';
 SELECT @VolunteerUserId = UserId FROM Users WHERE Email = 'kamal@example.com';
@@ -550,13 +541,5 @@ IF NOT EXISTS (
     INSERT INTO AuditLogs (UserId, Action, Details)
     VALUES (@DonorId, 'User Login', 'Donor logged into the system.');
     COMMIT TRANSACTION;
-    PRINT 'Seed data inserted successfully.';
-
-END TRY
-BEGIN CATCH
-    IF @@TRANCOUNT > 0
-        ROLLBACK TRANSACTION;
-
-    THROW;
-END CATCH;
+PRINT 'Seed data inserted successfully.';
 GO
