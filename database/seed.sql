@@ -1,4 +1,4 @@
-USE ReliefAITestDB;
+USE ReliefAIDB;
 GO
 
 -- Insert Roles
