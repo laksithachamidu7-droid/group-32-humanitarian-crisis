@@ -91,8 +91,6 @@ builder.Services.AddAuthentication(options =>
         }
     };
 });
-    
-
 builder.Services.AddOpenApi();
 
 // Database Connection
