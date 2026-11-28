@@ -1,4 +1,4 @@
-USE ReliefAIDB;
+USE ReliefAITestDB;
 GO
 
 -- Insert Roles
@@ -122,7 +122,8 @@ IF @VictimUserId IS NULL
     THROW 50001, 'Victim user not found.', 1;
 
 IF NOT EXISTS (
-    SELECT 1 FROM AssistanceRequests
+    SELECT 1
+    FROM AssistanceRequests
     WHERE UserId = @VictimUserId
       AND HelpType = 'Food'
       AND Location = 'Negombo'
@@ -133,7 +134,8 @@ IF NOT EXISTS (
         (@VictimUserId, 'Food', 'High', 'Negombo', 5, 'Food assistance required');
 
 IF NOT EXISTS (
-    SELECT 1 FROM AssistanceRequests
+    SELECT 1
+    FROM AssistanceRequests
     WHERE UserId = @VictimUserId
       AND HelpType = 'Drinking Water'
       AND Location = 'Gampaha'
@@ -144,7 +146,8 @@ IF NOT EXISTS (
         (@VictimUserId, 'Drinking Water', 'High', 'Gampaha', 4, 'Drinking water required');
 
 IF NOT EXISTS (
-    SELECT 1 FROM AssistanceRequests
+    SELECT 1
+    FROM AssistanceRequests
     WHERE UserId = @VictimUserId
       AND HelpType = 'Medical'
       AND Location = 'Colombo'
@@ -155,7 +158,8 @@ IF NOT EXISTS (
         (@VictimUserId, 'Medical', 'Critical', 'Colombo', 2, 'Medical assistance required');
 
 IF NOT EXISTS (
-    SELECT 1 FROM AssistanceRequests
+    SELECT 1
+    FROM AssistanceRequests
     WHERE UserId = @VictimUserId
       AND HelpType = 'Shelter'
       AND Location = 'Kandy'
@@ -177,7 +181,8 @@ IF @VolunteerUserId IS NULL
     THROW 50002, 'Volunteer user not found.', 1;
 
 IF NOT EXISTS (
-    SELECT 1 FROM Volunteers
+    SELECT 1
+    FROM Volunteers
     WHERE UserId = @VolunteerUserId
 )
     INSERT INTO Volunteers
@@ -216,7 +221,8 @@ IF @ResourceId IS NULL OR @RequestId IS NULL
     THROW 50010, 'Drinking Water resource or Food request not found.', 1;
 
 IF NOT EXISTS (
-    SELECT 1 FROM ResourceAllocations
+    SELECT 1
+    FROM ResourceAllocations
     WHERE ResourceId = @ResourceId
       AND RequestId = @RequestId
 )
@@ -241,7 +247,8 @@ IF @ResourceId IS NULL OR @RequestId IS NULL
     THROW 50011, 'Rice resource or Drinking Water request not found.', 1;
 
 IF NOT EXISTS (
-    SELECT 1 FROM ResourceAllocations
+    SELECT 1
+    FROM ResourceAllocations
     WHERE ResourceId = @ResourceId
       AND RequestId = @RequestId
 )
@@ -266,7 +273,8 @@ IF @ResourceId IS NULL OR @RequestId IS NULL
     THROW 50012, 'First Aid Kits resource or Medical request not found.', 1;
 
 IF NOT EXISTS (
-    SELECT 1 FROM ResourceAllocations
+    SELECT 1
+    FROM ResourceAllocations
     WHERE ResourceId = @ResourceId
       AND RequestId = @RequestId
 )
@@ -291,7 +299,8 @@ IF @ResourceId IS NULL OR @RequestId IS NULL
     THROW 50013, 'Blankets resource or Shelter request not found.', 1;
 
 IF NOT EXISTS (
-    SELECT 1 FROM ResourceAllocations
+    SELECT 1
+    FROM ResourceAllocations
     WHERE ResourceId = @ResourceId
       AND RequestId = @RequestId
 )
@@ -323,7 +332,8 @@ IF @VolunteerId IS NULL OR @RequestId IS NULL
     THROW 50003, 'Volunteer or assistance request not found.', 1;
 
 IF NOT EXISTS (
-    SELECT 1 FROM VolunteerAssignments
+    SELECT 1
+    FROM VolunteerAssignments
     WHERE VolunteerId = @VolunteerId
       AND RequestId = @RequestId
 )
@@ -357,7 +367,8 @@ IF @RequestId IS NULL
     THROW 50015, 'Food request not found.', 1;
 
 IF NOT EXISTS (
-    SELECT 1 FROM AIRecommendations
+    SELECT 1
+    FROM AIRecommendations
     WHERE RequestId = @RequestId
 )
     INSERT INTO AIRecommendations (RequestId, Recommendation)
@@ -376,7 +387,8 @@ IF @RequestId IS NULL
     THROW 50016, 'Drinking Water request not found.', 1;
 
 IF NOT EXISTS (
-    SELECT 1 FROM AIRecommendations
+    SELECT 1
+    FROM AIRecommendations
     WHERE RequestId = @RequestId
 )
     INSERT INTO AIRecommendations (RequestId, Recommendation)
@@ -395,7 +407,8 @@ IF @RequestId IS NULL
     THROW 50017, 'Medical request not found.', 1;
 
 IF NOT EXISTS (
-    SELECT 1 FROM AIRecommendations
+    SELECT 1
+    FROM AIRecommendations
     WHERE RequestId = @RequestId
 )
     INSERT INTO AIRecommendations (RequestId, Recommendation)
@@ -414,7 +427,8 @@ IF @RequestId IS NULL
     THROW 50018, 'Shelter request not found.', 1;
 
 IF NOT EXISTS (
-    SELECT 1 FROM AIRecommendations
+    SELECT 1
+    FROM AIRecommendations
     WHERE RequestId = @RequestId
 )
     INSERT INTO AIRecommendations (RequestId, Recommendation)
@@ -439,7 +453,8 @@ IF @AdminId IS NULL
     THROW 50008, 'One or more users not found for notifications.', 1;
 
 IF NOT EXISTS (
-    SELECT 1 FROM Notifications
+    SELECT 1
+    FROM Notifications
     WHERE UserId = @AdminId
       AND Message = 'Welcome to Relief AI system, Admin.'
 )
@@ -447,7 +462,8 @@ IF NOT EXISTS (
     VALUES (@AdminId, 'Welcome to Relief AI system, Admin.');
 
 IF NOT EXISTS (
-    SELECT 1 FROM Notifications
+    SELECT 1
+    FROM Notifications
     WHERE UserId = @VictimId
       AND Message = 'Your assistance request has been received.'
 )
@@ -455,7 +471,8 @@ IF NOT EXISTS (
     VALUES (@VictimId, 'Your assistance request has been received.');
 
 IF NOT EXISTS (
-    SELECT 1 FROM Notifications
+    SELECT 1
+    FROM Notifications
     WHERE UserId = @VolunteerUserId
       AND Message = 'A new volunteer task is available.'
 )
@@ -463,7 +480,8 @@ IF NOT EXISTS (
     VALUES (@VolunteerUserId, 'A new volunteer task is available.');
 
 IF NOT EXISTS (
-    SELECT 1 FROM Notifications
+    SELECT 1
+    FROM Notifications
     WHERE UserId = @DonorId
       AND Message = 'Thank you for supporting Relief AI.'
 )
@@ -489,7 +507,8 @@ IF @AdminId IS NULL
     THROW 50009, 'One or more users not found for audit logs.', 1;
 
 IF NOT EXISTS (
-    SELECT 1 FROM AuditLogs
+    SELECT 1
+    FROM AuditLogs
     WHERE UserId = @AdminId
       AND Action = 'User Login'
 )
@@ -497,7 +516,8 @@ IF NOT EXISTS (
     VALUES (@AdminId, 'User Login', 'Admin logged into the system.');
 
 IF NOT EXISTS (
-    SELECT 1 FROM AuditLogs
+    SELECT 1
+    FROM AuditLogs
     WHERE UserId = @VictimId
       AND Action = 'Request Submitted'
 )
@@ -505,7 +525,8 @@ IF NOT EXISTS (
     VALUES (@VictimId, 'Request Submitted', 'A new assistance request was submitted.');
 
 IF NOT EXISTS (
-    SELECT 1 FROM AuditLogs
+    SELECT 1
+    FROM AuditLogs
     WHERE UserId = @VolunteerUserId
       AND Action = 'Volunteer Registered'
 )
@@ -513,7 +534,8 @@ IF NOT EXISTS (
     VALUES (@VolunteerUserId, 'Volunteer Registered', 'Volunteer registration completed.');
 
 IF NOT EXISTS (
-    SELECT 1 FROM AuditLogs
+    SELECT 1
+    FROM AuditLogs
     WHERE UserId = @DonorId
       AND Action = 'User Login'
 )
