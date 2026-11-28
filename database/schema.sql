@@ -1,3 +1,4 @@
+```sql
 USE ReliefAIDB;
 GO
 
@@ -69,86 +70,4 @@ CREATE TABLE Volunteers (
     Skills NVARCHAR(300),
     Availability NVARCHAR(50),
     Location NVARCHAR(200),
-    FOREIGN KEY (UserId) REFERENCES Users(UserId)
-);
-GO
-
--- 7. Resource Allocations Table
-CREATE TABLE ResourceAllocations (
-    AllocationId INT IDENTITY(1,1) PRIMARY KEY,
-    ResourceId INT NOT NULL,
-    RequestId INT NOT NULL,
-    Quantity INT NOT NULL,
-    AllocatedAt DATETIME2 DEFAULT GETDATE(),
-    FOREIGN KEY (ResourceId) REFERENCES Resources(ResourceId),
-    FOREIGN KEY (RequestId) REFERENCES AssistanceRequests(RequestId)
-);
-GO
-
--- 8. Volunteer Assignments Table
-CREATE TABLE VolunteerAssignments (
-    AssignmentId INT IDENTITY(1,1) PRIMARY KEY,
-    VolunteerId INT NOT NULL,
-    RequestId INT,
-    TaskDescription NVARCHAR(500),
-    Status NVARCHAR(30) DEFAULT 'Assigned',
-    AssignedAt DATETIME2 DEFAULT GETDATE(),
-    FOREIGN KEY (VolunteerId) REFERENCES Volunteers(VolunteerId),
-    FOREIGN KEY (RequestId) REFERENCES AssistanceRequests(RequestId)
-);
-GO
-
--- 9. AI Recommendations Table
-CREATE TABLE AIRecommendations (
-    RecommendationId INT IDENTITY(1,1) PRIMARY KEY,
-    RequestId INT NOT NULL,
-    Recommendation NVARCHAR(MAX),
-    CreatedAt DATETIME2 DEFAULT GETDATE(),
-    FOREIGN KEY (RequestId) REFERENCES AssistanceRequests(RequestId)
-);
-GO
-
--- 10. Notifications Table
-CREATE TABLE Notifications (
-    NotificationId INT IDENTITY(1,1) PRIMARY KEY,
-    UserId INT NOT NULL,
-    Message NVARCHAR(500) NOT NULL,
-    IsRead BIT DEFAULT 0,
-    CreatedAt DATETIME2 DEFAULT GETDATE(),
-    FOREIGN KEY (UserId) REFERENCES Users(UserId)
-);
-GO
-
--- 11. Audit Logs Table
-CREATE TABLE AuditLogs (
-    LogId INT IDENTITY(1,1) PRIMARY KEY,
-    UserId INT,
-    Action NVARCHAR(200) NOT NULL,
-    Details NVARCHAR(MAX),
-    CreatedAt DATETIME2 DEFAULT GETDATE(),
-    FOREIGN KEY (UserId) REFERENCES Users(UserId)
-);
-GO
--- Add CHECK Constraints
-
-ALTER TABLE Resources
-ADD CONSTRAINT CK_Resources_Quantity
-CHECK (Quantity >= 0);
-
-ALTER TABLE AssistanceRequests
-ADD CONSTRAINT CK_AssistanceRequests_PeopleAffected
-CHECK (PeopleAffected > 0);
-
-ALTER TABLE Shelters
-ADD CONSTRAINT CK_Shelters_Capacity
-CHECK (Capacity >= 0);
-
-ALTER TABLE Shelters
-ADD CONSTRAINT CK_Shelters_CurrentOccupancy
-CHECK (CurrentOccupancy >= 0 AND CurrentOccupancy <= Capacity);
-
-ALTER TABLE ResourceAllocations
-ADD CONSTRAINT CK_ResourceAllocations_Quantity
-CHECK (Quantity > 0);
-
-GO
+    FOREIGN
