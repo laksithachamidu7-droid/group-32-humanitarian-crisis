@@ -1,5 +1,10 @@
 USE ReliefAIDB;
 GO
+SET NOCOUNT ON;
+SET XACT_ABORT ON;
+
+BEGIN TRY
+    BEGIN TRANSACTION;
 
 -- Insert Roles
 IF NOT EXISTS (SELECT 1 FROM Roles WHERE RoleName = 'Admin')
@@ -60,50 +65,52 @@ IF NOT EXISTS (SELECT 1 FROM Shelters WHERE ShelterName = 'Gampaha Safe Center')
     VALUES
         ('Gampaha Safe Center', 'Gampaha', 150, 40);
 GO
-
+-- DEVELOPMENT AND TESTING ONLY.
+-- These are sample accounts for local testing.
+-- Do not use predefined accounts or sample credentials in production.
 -- Insert Users
-IF NOT EXISTS (SELECT 1 FROM Users WHERE Email = 'admin@reliefai.com')
+IF NOT EXISTS (SELECT 1 FROM Users WHERE Email = 'admin@example.com')
     INSERT INTO Users
         (FullName, Email, Phone, PasswordHash, RoleId)
     SELECT
         'Admin User',
-        'admin@reliefai.com',
+        'admin@example.com,
         '0711111111',
         'AQAAAAIAAYagAAAAEN3101szoMmdaeMO/X8OgMz5GQGusis2lb5otg+qX8UbzwFCBsH48lH7HDIgxglzJQ==',
         RoleId
     FROM Roles
     WHERE RoleName = 'Admin';
 
-IF NOT EXISTS (SELECT 1 FROM Users WHERE Email = 'nimal@gmail.com')
+IF NOT EXISTS (SELECT 1 FROM Users WHERE Email = 'nimal@example.com')
     INSERT INTO Users
         (FullName, Email, Phone, PasswordHash, RoleId)
     SELECT
         'Nimal Perera',
-        'nimal@gmail.com',
+        'nimal@example.com',
         '0722222222',
         'AQAAAAIAAYagAAAAENL22A7e7SPCn72sV4OENJ/ljYZD3uaP1Qqx+zBMU03N+4PSUlyvsuC5Nyjuk3Mmzw==',
         RoleId
     FROM Roles
     WHERE RoleName = 'Victim';
 
-IF NOT EXISTS (SELECT 1 FROM Users WHERE Email = 'kamal@gmail.com')
+IF NOT EXISTS (SELECT 1 FROM Users WHERE Email = 'kamal@example.com')
     INSERT INTO Users
         (FullName, Email, Phone, PasswordHash, RoleId)
     SELECT
         'Kamal Silva',
-        'kamal@gmail.com',
+        'kamal@example.com',
         '0733333333',
         'AQAAAAIAAYagAAAAELxxD3ojudAusO0qQgbfV2srojftvFpSl21TFjDRUIvhbgrUNuoum5zax7Swfj+syw==',
         RoleId
     FROM Roles
     WHERE RoleName = 'Volunteer';
 
-IF NOT EXISTS (SELECT 1 FROM Users WHERE Email = 'saman@gmail.com')
+IF NOT EXISTS (SELECT 1 FROM Users WHERE Email = 'saman@example.com')
     INSERT INTO Users
         (FullName, Email, Phone, PasswordHash, RoleId)
     SELECT
         'Saman Fernando',
-        'saman@gmail.com',
+        'saman@example.com',
         '0744444444',
         'AQAAAAIAAYagAAAAEOeKyx7BdHz72/CqSnVwoYiXs4IEW1XoHfnZTYecFMQKlxxbhX721643sLINhiPfBA==',
         RoleId
@@ -116,7 +123,7 @@ DECLARE @VictimUserId INT;
 
 SELECT @VictimUserId = UserId
 FROM Users
-WHERE Email = 'nimal@gmail.com';
+WHERE Email = 'nimal@example.com';
 
 IF @VictimUserId IS NULL
     THROW 50001, 'Victim user not found.', 1;
@@ -175,7 +182,7 @@ DECLARE @VolunteerUserId INT;
 
 SELECT @VolunteerUserId = UserId
 FROM Users
-WHERE Email = 'kamal@gmail.com';
+WHERE Email = 'kamal@example.com';
 
 IF @VolunteerUserId IS NULL
     THROW 50002, 'Volunteer user not found.', 1;
@@ -198,7 +205,7 @@ DECLARE @VictimId INT;
 
 SELECT @VictimId = UserId
 FROM Users
-WHERE Email = 'nimal@gmail.com';
+WHERE Email = 'nimal@example.com';
 
 IF @VictimId IS NULL
     THROW 50004, 'Victim user not found for resource allocations.', 1;
@@ -213,13 +220,14 @@ WHERE ResourceName = 'Drinking Water';
 
 SELECT @RequestId = RequestId
 FROM AssistanceRequests
+-- Drinking Water -> Drinking Water request
+...
 WHERE UserId = @VictimId
-  AND HelpType = 'Food'
-  AND Location = 'Negombo';
+  AND HelpType = 'Drinking Water'
+  AND Location = 'Gampaha';
 
 IF @ResourceId IS NULL OR @RequestId IS NULL
-    THROW 50010, 'Drinking Water resource or Food request not found.', 1;
-
+THROW 50010, 'Drinking Water resource or Drinking Water request not found.', 1;
 IF NOT EXISTS (
     SELECT 1
     FROM ResourceAllocations
@@ -240,8 +248,8 @@ WHERE ResourceName = 'Rice';
 SELECT @RequestId = RequestId
 FROM AssistanceRequests
 WHERE UserId = @VictimId
-  AND HelpType = 'Drinking Water'
-  AND Location = 'Gampaha';
+  AND HelpType = 'Food'
+  AND Location = 'Negombo';
 
 IF @ResourceId IS NULL OR @RequestId IS NULL
     THROW 50011, 'Rice resource or Drinking Water request not found.', 1;
@@ -316,11 +324,11 @@ DECLARE @RequestId INT;
 SELECT @VolunteerId = VolunteerId
 FROM Volunteers v
 INNER JOIN Users u ON v.UserId = u.UserId
-WHERE u.Email = 'kamal@gmail.com';
+WHERE u.Email = 'kamal@example.com';
 
 SELECT @VictimId = UserId
 FROM Users
-WHERE Email = 'nimal@gmail.com';
+WHERE Email = 'nimal@example.com';
 
 SELECT @RequestId = RequestId
 FROM AssistanceRequests
@@ -349,7 +357,7 @@ DECLARE @RequestId INT;
 
 SELECT @VictimId = UserId
 FROM Users
-WHERE Email = 'nimal@gmail.com';
+WHERE Email = 'nimal@example.com';
 
 IF @VictimId IS NULL
     THROW 50014, 'Victim user not found for AI recommendations.', 1;
@@ -441,10 +449,10 @@ DECLARE @VictimId INT;
 DECLARE @VolunteerUserId INT;
 DECLARE @DonorId INT;
 
-SELECT @AdminId = UserId FROM Users WHERE Email = 'admin@reliefai.com';
-SELECT @VictimId = UserId FROM Users WHERE Email = 'nimal@gmail.com';
-SELECT @VolunteerUserId = UserId FROM Users WHERE Email = 'kamal@gmail.com';
-SELECT @DonorId = UserId FROM Users WHERE Email = 'saman@gmail.com';
+SELECT @AdminId = UserId FROM Users WHERE Email = 'admin@example.com';
+SELECT @VictimId = UserId FROM Users WHERE Email = 'nimal@example.com';
+SELECT @VolunteerUserId = UserId FROM Users WHERE Email = 'kamal@example.com';
+SELECT @DonorId = UserId FROM Users WHERE Email = 'saman@example.com';
 
 IF @AdminId IS NULL
    OR @VictimId IS NULL
@@ -495,10 +503,10 @@ DECLARE @VictimId INT;
 DECLARE @VolunteerUserId INT;
 DECLARE @DonorId INT;
 
-SELECT @AdminId = UserId FROM Users WHERE Email = 'admin@reliefai.com';
-SELECT @VictimId = UserId FROM Users WHERE Email = 'nimal@gmail.com';
-SELECT @VolunteerUserId = UserId FROM Users WHERE Email = 'kamal@gmail.com';
-SELECT @DonorId = UserId FROM Users WHERE Email = 'saman@gmail.com';
+SELECT @AdminId = UserId FROM Users WHERE Email = 'admin@example.com';
+SELECT @VictimId = UserId FROM Users WHERE Email = 'nimal@example.com';
+SELECT @VolunteerUserId = UserId FROM Users WHERE Email = 'kamal@example.com';
+SELECT @DonorId = UserId FROM Users WHERE Email = 'saman@example.com';
 
 IF @AdminId IS NULL
    OR @VictimId IS NULL
@@ -541,4 +549,14 @@ IF NOT EXISTS (
 )
     INSERT INTO AuditLogs (UserId, Action, Details)
     VALUES (@DonorId, 'User Login', 'Donor logged into the system.');
+    COMMIT TRANSACTION;
+    PRINT 'Seed data inserted successfully.';
+
+END TRY
+BEGIN CATCH
+    IF @@TRANCOUNT > 0
+        ROLLBACK TRANSACTION;
+
+    THROW;
+END CATCH;
 GO

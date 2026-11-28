@@ -43,6 +43,12 @@ BEGIN TRY
           AND IS_NULLABLE = 'YES'
     )
         ALTER TABLE dbo.Shelters ALTER COLUMN CurrentOccupancy INT NOT NULL;
+    -- Check required tables before querying them.
+    IF OBJECT_ID(N'dbo.AssistanceRequests', N'U') IS NULL
+       THROW 51010, 'dbo.AssistanceRequests table was not found.', 1;
+
+    IF OBJECT_ID(N'dbo.ResourceAllocations', N'U') IS NULL
+       THROW 51011, 'dbo.ResourceAllocations table was not found.', 1;
 
     -- Validate existing data before adding CHECK constraints.
     IF EXISTS (SELECT 1 FROM dbo.Resources WHERE Quantity < 0)
