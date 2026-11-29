@@ -1,289 +1,442 @@
-import { useState } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
-import { SAMPLE_REQUESTS, URGENCY_LEVELS } from '../data/sampleData';
-import { UrgencyChip, StatusChip } from '../components/Chips';
+import { useState, useEffect } from 'react';
 
-function getScoreStyle(score) {
-  if (score >= 90) return { color: '#ef4444', glow: 'rgba(239,68,68,0.3)' };
-  if (score >= 70) return { color: '#f97316', glow: 'rgba(249,115,22,0.3)' };
-  if (score >= 50) return { color: '#eab308', glow: 'rgba(234,179,8,0.3)'  };
-  return             { color: '#22c55e', glow: 'rgba(34,197,94,0.3)'  };
-}
+import {
+  useParams,
+  useNavigate
+} from 'react-router-dom';
 
-function formatDate(isoString) {
-  return new Date(isoString).toLocaleString('en-GB', {
-    day: '2-digit', month: 'short', year: 'numeric',
-    hour: '2-digit', minute: '2-digit',
-  });
+import { useAuth } from '../context/AuthContext';
+
+import {
+  getAllRequests,
+  getMyRequests,
+  normalizeRequest,
+  updateRequestStatus
+} from '../services/requestService';
+
+import {
+  UrgencyChip,
+  StatusChip
+} from '../components/Chips';
+
+const STATUSES = [
+  'Pending',
+  'Approved',
+  'Rejected',
+  'Completed'
+];
+
+function formatDate(value) {
+  if (!value) return 'Date unavailable';
+
+  return new Date(value).toLocaleString('en-GB');
 }
 
 export default function RequestDetails() {
-  const { id }   = useParams();
+  const { id } = useParams();
   const navigate = useNavigate();
-  const request  = SAMPLE_REQUESTS.find(r => r.id === id);
 
-  const [actionResult, setActionResult] = useState(null);
+  const { user, token } = useAuth();
 
-  if (!request) {
-    return (
-      <div className="dashboard-main page-enter" style={{ textAlign: 'center', paddingTop: '4rem' }}>
-        <p style={{ fontSize: '3rem' }} aria-hidden="true">🔍</p>
-        <h2 style={{ marginBottom: '0.5rem', color: 'var(--navy)' }}>Request Not Found</h2>
-        <p className="text-muted" style={{ marginBottom: '1.5rem' }}>
-          No request with ID <strong>{id}</strong> exists in the demo data.
-        </p>
-        <button className="btn btn-teal" onClick={() => navigate('/dashboard')}>
-          ← Back to Dashboard
-        </button>
-      </div>
-    );
+  const isAdmin = user?.role === 'Admin';
+
+  const dashboardPath = isAdmin
+    ? '/dashboard'
+    : user?.role === 'Victim'
+      ? '/citizen-dashboard'
+      : '/volunteer-dashboard';
+
+  const [request, setRequest] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [updating, setUpdating] = useState(false);
+  const [error, setError] = useState('');
+  const [success, setSuccess] = useState('');
+  const [selectedStatus, setSelectedStatus] = useState('');
+
+  useEffect(() => {
+    let active = true;
+
+    async function loadRequest() {
+      setLoading(true);
+      setError('');
+      setSuccess('');
+      setRequest(null);
+
+      try {
+        let data;
+
+        if (user?.role === 'Admin') {
+          data = await getAllRequests(token);
+        } else if (user?.role === 'Victim') {
+          data = await getMyRequests(token);
+        } else {
+          throw new Error(
+            'Request details are not available for this role.'
+          );
+        }
+
+        const found = data
+          .map(normalizeRequest)
+          .find(r => String(r.id) === String(id));
+
+        if (!found) {
+          throw new Error(
+            'Request not found or access denied.'
+          );
+        }
+
+        if (active) {
+          setRequest(found);
+
+          setSelectedStatus(
+            STATUSES.find(
+              s => s.toLowerCase() === found.status
+            ) || ''
+          );
+        }
+
+      } catch (err) {
+        if (active) setError(err.message);
+      } finally {
+        if (active) setLoading(false);
+      }
+    }
+
+    loadRequest();
+
+    return () => {
+      active = false;
+    };
+  }, [id, token, user?.role]);
+
+  async function handleStatusUpdate() {
+    if (!isAdmin || !request || !selectedStatus) {
+      return;
+    }
+
+    setUpdating(true);
+    setError('');
+    setSuccess('');
+
+    try {
+      const result = await updateRequestStatus(
+        request.id,
+        selectedStatus,
+        token
+      );
+
+      setRequest(previous => ({
+        ...previous,
+        status: result.status.toLowerCase()
+      }));
+
+      setSuccess(
+        result.message || 'Status updated successfully.'
+      );
+
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setUpdating(false);
+    }
   }
-
-  const { aiRecommendation: ai } = request;
-  const scoreStyle  = getScoreStyle(ai.priorityScore);
-  const urgencyMeta = URGENCY_LEVELS.find(u => u.value === request.urgency);
-
-  const actionMessages = {
-    approved:  { icon: '✅', label: 'Approved',  msg: 'Resources have been allocated. (Demo — no real dispatch made.)' },
-    rejected:  { icon: '❌', label: 'Declined',  msg: 'Request marked as declined. (Demo — no real action taken.)' },
-    escalated: { icon: '⬆️', label: 'Escalated', msg: 'Escalated to senior coordinator. (Demo — no real escalation sent.)' },
-  };
 
   return (
     <div className="dashboard-layout">
-      {/* Thin sidebar just for back nav on desktop */}
-      <aside className="sidebar" aria-label="Detail navigation">
-        <div className="sidebar-section-label">Navigation</div>
-        <a
-          href="#"
-          className="sidebar-link active"
-          onClick={e => { e.preventDefault(); navigate('/dashboard'); }}
-        >
-          <span className="sidebar-icon">←</span> All Requests
-        </a>
-        <a href="#" className="sidebar-link" onClick={e => { e.preventDefault(); navigate('/'); }}>
-          <span className="sidebar-icon">🏠</span> Home
-        </a>
-      </aside>
 
-      {/* Main content */}
-      <main className="dashboard-main page-enter">
-        {/* Back button (visible on mobile too) */}
+      <aside className="sidebar">
+
+        <div className="sidebar-section-label">
+          Navigation
+        </div>
+
         <button
-          id="back-to-dashboard"
-          className="btn btn-ghost btn-sm"
-          onClick={() => navigate('/dashboard')}
-          style={{ marginBottom: '1.25rem' }}
-          aria-label="Back to Coordinator Dashboard"
+          className="sidebar-link"
+          onClick={() => navigate(dashboardPath)}
         >
           ← Dashboard
         </button>
 
-        {/* Page header */}
-        <div className="page-header">
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', flexWrap: 'wrap', marginBottom: '0.5rem' }}>
-            <h1 className="page-title" style={{ margin: 0 }}>
-              {request.id} — {request.aidType}
-            </h1>
-          </div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
-            <UrgencyChip urgency={request.urgency} />
-            <StatusChip  status={request.status}  />
-            <span className="text-muted text-sm">Submitted {formatDate(request.submittedAt)}</span>
-          </div>
-        </div>
+        <button
+          className="sidebar-link"
+          onClick={() => navigate('/')}
+        >
+          🏠 Home
+        </button>
 
-        {/* Demo notice */}
-        <div className="info-banner demo" role="note">
-          <span aria-hidden="true">⚠️</span>
-          <span>
-            <strong>Demo Data Only.</strong> This request and its AI recommendation are fictional
-            sample data for Group 32's prototype.
-          </span>
-        </div>
+      </aside>
 
-        {/* Detail grid */}
-        <div className="detail-layout">
+      <main className="dashboard-main page-enter">
 
-          {/* Citizen Information */}
-          <div className="detail-card">
-            <div className="detail-card-title">
-              <span aria-hidden="true">👤</span> Citizen Information
-            </div>
-            <div className="detail-row">
-              <div className="detail-key">Name</div>
-              <div className="detail-value">{request.citizenName}</div>
-            </div>
-            {request.phone && (
-              <div className="detail-row">
-                <div className="detail-key">Phone</div>
-                <div className="detail-value">{request.phone}</div>
-              </div>
-            )}
-            <div className="detail-row">
-              <div className="detail-key">Aid Type Requested</div>
-              <div className="detail-value" style={{ color: 'var(--teal-dark)', fontWeight: 600 }}>
-                {request.aidType}
-              </div>
-            </div>
-            <div className="detail-row">
-              <div className="detail-key">Urgency</div>
-              <div className="detail-value">
-                <span style={{ color: urgencyMeta?.color, fontWeight: 600 }}>{urgencyMeta?.label}</span>
-              </div>
-            </div>
-            <div className="detail-row">
-              <div className="detail-key">Status</div>
-              <div className="detail-value"><StatusChip status={request.status} /></div>
-            </div>
-            {request.peopleAffected && (
-              <div className="detail-row">
-                <div className="detail-key">People Affected</div>
-                <div className="detail-value" style={{ fontWeight: 700, color: 'var(--navy)' }}>
-                  {request.peopleAffected}
-                </div>
-              </div>
-            )}
-          </div>
+        <button
+          className="btn btn-ghost btn-sm"
+          style={{ marginBottom: '1.25rem' }}
+          onClick={() => navigate(dashboardPath)}
+        >
+          ← Back to Dashboard
+        </button>
 
-          {/* Situation Details */}
-          <div className="detail-card">
-            <div className="detail-card-title">
-              <span aria-hidden="true">📍</span> Situation Details
-            </div>
-            <div className="detail-row">
-              <div className="detail-key">Location / Landmark</div>
-              <div className="detail-value">{request.location}</div>
-            </div>
-            {/* Show GPS coordinates if available */}
-            {request.latitude && (
-              <div className="detail-row">
-                <div className="detail-key">GPS Coordinates</div>
-                <div className="detail-value">
-                  <span style={{
-                    display: 'inline-flex', gap: '0.75rem', flexWrap: 'wrap',
-                    background: 'var(--bg-input)', borderRadius: 'var(--radius-sm)',
-                    padding: '0.35rem 0.65rem', fontSize: '0.84rem', fontFamily: 'monospace',
-                    border: '1px solid var(--border)', color: 'var(--navy)',
-                  }}>
-                    <span>Lat: <strong>{Number(request.latitude).toFixed(6)}</strong></span>
-                    <span>Lng: <strong>{Number(request.longitude).toFixed(6)}</strong></span>
-                  </span>
-                </div>
-              </div>
-            )}
-            <div className="detail-row">
-              <div className="detail-key">Description</div>
-              <div className="detail-value" style={{ lineHeight: 1.65 }}>{request.description}</div>
-            </div>
-            <div className="detail-row">
-              <div className="detail-key">Submitted</div>
-              <div className="detail-value">{formatDate(request.submittedAt)}</div>
-            </div>
-          </div>
+        {loading && (
+          <p role="status">Loading request details...</p>
+        )}
 
-          {/* AI Priority Recommendation — full width */}
-          <div className="detail-card ai-card detail-ai-card" id="ai-recommendation-card">
-            <div className="detail-card-title" style={{ color: '#8b5cf6' }}>
-              <span aria-hidden="true">🤖</span> AI Priority Recommendation
-              <span style={{ marginLeft: 'auto', fontSize: '0.65rem', color: 'var(--text-muted)' }}>
-                Demo · Static sample output — no live AI connected
-              </span>
-            </div>
-
-            <div className="ai-score-row">
-              <div
-                className="ai-score-circle"
-                role="img"
-                aria-label={`AI priority score: ${ai.priorityScore} out of 100`}
-                style={{ '--score-color': scoreStyle.color, '--score-glow': scoreStyle.glow }}
-              >
-                <span className="ai-score-num" style={{ color: scoreStyle.color }}>{ai.priorityScore}</span>
-                <span className="ai-score-label">/ 100</span>
-              </div>
-
-              <div>
-                <div className="ai-priority-label">{ai.priorityLabel}</div>
-                <div className="ai-confidence">Confidence: {ai.confidenceLevel}</div>
-                <div className="ai-confidence" style={{ marginTop: '0.25rem' }}>
-                  ⏱ Est. Response: <strong style={{ color: 'var(--text-primary)' }}>{ai.estimatedResponseTime}</strong>
-                </div>
-              </div>
-            </div>
-
-            <div className="detail-key" style={{ marginBottom: '0.5rem' }}>AI Reasoning</div>
-            <div className="ai-reasoning" role="note" aria-label="AI reasoning for priority score">
-              {ai.reasoning}
-            </div>
-
-            <div className="detail-key" style={{ marginBottom: '0.5rem' }}>Suggested Resources</div>
-            <div className="resource-list" role="list" aria-label="Suggested resources">
-              {ai.suggestedResources.map((r, i) => (
-                <span key={i} className="resource-chip" role="listitem">{r}</span>
-              ))}
-            </div>
-          </div>
-        </div>
-
-        {/* Coordinator Action Bar */}
-        <div className="action-bar" id="coordinator-action-bar" role="region" aria-label="Coordinator review actions">
-          <span className="action-bar-label">Coordinator Review</span>
-
-          {actionResult ? (
-            <div
-              className="info-banner info"
-              style={{ flex: 1, margin: 0, borderRadius: 'var(--radius-md)' }}
-              role="status"
-              aria-live="polite"
-            >
-              <span aria-hidden="true">{actionMessages[actionResult].icon}</span>
-              <span>
-                <strong>{actionMessages[actionResult].label}:</strong>{' '}
-                {actionMessages[actionResult].msg}
-              </span>
-            </div>
-          ) : (
-            <>
-              <button
-                id="btn-approve"
-                className="btn btn-success"
-                onClick={() => setActionResult('approved')}
-                aria-label="Approve and dispatch resources for this request"
-              >
-                ✅ Approve &amp; Dispatch
-              </button>
-              <button
-                id="btn-escalate"
-                className="btn btn-outline"
-                onClick={() => setActionResult('escalated')}
-                aria-label="Escalate this request to a senior coordinator"
-              >
-                ⬆️ Escalate
-              </button>
-              <button
-                id="btn-decline"
-                className="btn btn-danger"
-                onClick={() => setActionResult('rejected')}
-                aria-label="Decline this request"
-              >
-                ❌ Decline
-              </button>
-            </>
-          )}
-        </div>
-
-        {actionResult && (
-          <div style={{ marginTop: '0.75rem', textAlign: 'right' }}>
-            <button
-              className="btn btn-sm btn-ghost"
-              onClick={() => setActionResult(null)}
-              aria-label="Reset coordinator action (demo only)"
-            >
-              ↺ Reset (demo)
-            </button>
+        {error && (
+          <div className="form-error" role="alert">
+            {error}
           </div>
         )}
+
+        {success && (
+          <div className="info-banner success" role="status">
+            <span>✅</span>
+            <span>{success}</span>
+          </div>
+        )}
+
+        {!loading && request && (
+          <>
+
+            <div className="page-header">
+
+              <h1 className="page-title">
+                REQ-{request.id} — {request.aidType}
+              </h1>
+
+              <div style={{
+                display: 'flex',
+                gap: '0.5rem',
+                flexWrap: 'wrap'
+              }}>
+
+                <UrgencyChip urgency={request.urgency} />
+
+                <StatusChip status={request.status} />
+
+                <span className="text-muted text-sm">
+                  {formatDate(request.submittedAt)}
+                </span>
+
+              </div>
+
+            </div>
+
+            <div className="detail-layout">
+
+              <div className="detail-card">
+
+                <div className="detail-card-title">
+                  👤 Citizen Information
+                </div>
+
+                <div className="detail-row">
+
+                  <div className="detail-key">Name</div>
+
+                  <div className="detail-value">
+                    {request.citizenName ||
+                      (!isAdmin
+                        ? user?.fullName
+                        : 'Unavailable')}
+                  </div>
+
+                </div>
+
+                <div className="detail-row">
+
+                  <div className="detail-key">
+                    Aid Type
+                  </div>
+
+                  <div className="detail-value">
+                    {request.aidType}
+                  </div>
+
+                </div>
+
+                <div className="detail-row">
+
+                  <div className="detail-key">
+                    People Affected
+                  </div>
+
+                  <div className="detail-value">
+                    {request.peopleAffected}
+                  </div>
+
+                </div>
+
+                <div className="detail-row">
+
+                  <div className="detail-key">
+                    Urgency
+                  </div>
+
+                  <div className="detail-value">
+                    <UrgencyChip
+                      urgency={request.urgency}
+                    />
+                  </div>
+
+                </div>
+
+                <div className="detail-row">
+
+                  <div className="detail-key">
+                    Status
+                  </div>
+
+                  <div className="detail-value">
+                    <StatusChip
+                      status={request.status}
+                    />
+                  </div>
+
+                </div>
+
+              </div>
+
+              <div className="detail-card">
+
+                <div className="detail-card-title">
+                  📍 Situation Details
+                </div>
+
+                <div className="detail-row">
+
+                  <div className="detail-key">
+                    Location
+                  </div>
+
+                  <div className="detail-value">
+                    {request.location}
+                  </div>
+
+                </div>
+
+                {request.latitude != null &&
+                  request.longitude != null && (
+
+                    <div className="detail-row">
+
+                      <div className="detail-key">
+                        GPS Coordinates
+                      </div>
+
+                      <div className="detail-value">
+                        {Number(request.latitude).toFixed(6)},
+                        {' '}
+                        {Number(request.longitude).toFixed(6)}
+                      </div>
+
+                    </div>
+
+                  )}
+
+                <div className="detail-row">
+
+                  <div className="detail-key">
+                    Description
+                  </div>
+
+                  <div className="detail-value">
+                    {request.description}
+                  </div>
+
+                </div>
+
+                <div className="detail-row">
+
+                  <div className="detail-key">
+                    Submitted
+                  </div>
+
+                  <div className="detail-value">
+                    {formatDate(request.submittedAt)}
+                  </div>
+
+                </div>
+
+              </div>
+
+              {isAdmin && (
+
+                <div className="detail-card ai-card detail-ai-card">
+
+                  <div className="detail-card-title">
+                    🤖 AI Priority Recommendation
+                  </div>
+
+                  <div className="info-banner info">
+                    AI recommendations are currently
+                    unavailable. Review the reported
+                    urgency and situation details manually.
+                  </div>
+
+                </div>
+
+              )}
+
+            </div>
+
+            {isAdmin && (
+
+              <div className="action-bar">
+
+                <span className="action-bar-label">
+                  Coordinator Review
+                </span>
+
+                <select
+                  className="form-select"
+                  aria-label="Request status"
+                  value={selectedStatus}
+                  disabled={updating}
+                  onChange={e => {
+                    setSelectedStatus(e.target.value);
+                    setSuccess('');
+                  }}
+                  style={{ maxWidth: 220 }}
+                >
+
+                  <option value="" disabled>
+                    Select status
+                  </option>
+
+                  {STATUSES.map(status => (
+                    <option
+                      key={status}
+                      value={status}
+                    >
+                      {status}
+                    </option>
+                  ))}
+
+                </select>
+
+                <button
+                  className="btn btn-teal"
+                  disabled={
+                    updating ||
+                    !selectedStatus ||
+                    selectedStatus.toLowerCase() ===
+                      request.status
+                  }
+                  onClick={handleStatusUpdate}
+                >
+                  {updating
+                    ? 'Updating...'
+                    : 'Update Status'}
+                </button>
+
+              </div>
+
+            )}
+
+          </>
+        )}
+
       </main>
+
     </div>
   );
 }

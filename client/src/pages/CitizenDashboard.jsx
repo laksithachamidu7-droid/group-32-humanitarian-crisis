@@ -1,140 +1,390 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { DEMO_CITIZEN_REQUESTS, STATUS_META, URGENCY_LEVELS } from '../data/sampleData';
-import { UrgencyChip, StatusChip } from '../components/Chips';
 
-function formatDate(iso) {
-  return new Date(iso).toLocaleString('en-GB', {
-    day: '2-digit', month: 'short', year: 'numeric',
-    hour: '2-digit', minute: '2-digit',
+import { useAuth } from '../context/AuthContext';
+
+import {
+  getMyRequests,
+  normalizeRequest
+} from '../services/requestService';
+
+import {
+  UrgencyChip,
+  StatusChip
+} from '../components/Chips';
+
+import { URGENCY_LEVELS } from '../data/sampleData';
+
+function formatDate(value) {
+  if (!value) return 'Date unavailable';
+
+  return new Date(value).toLocaleString('en-GB', {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit'
   });
 }
 
 export default function CitizenDashboard() {
   const navigate = useNavigate();
 
+  const { user, token, logout } = useAuth();
+
+  const [requests, setRequests] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [refreshKey, setRefreshKey] = useState(0);
+
+  useEffect(() => {
+    let active = true;
+
+    async function loadRequests() {
+      setLoading(true);
+      setError('');
+
+      try {
+        const data = await getMyRequests(token);
+
+        if (active) {
+          setRequests(data.map(normalizeRequest));
+        }
+
+      } catch (err) {
+        if (active) {
+          setError(err.message);
+        }
+      } finally {
+        if (active) {
+          setLoading(false);
+        }
+      }
+    }
+
+    loadRequests();
+
+    return () => {
+      active = false;
+    };
+
+  }, [token, refreshKey]);
+
+  function handleLogout() {
+    logout();
+    navigate('/sign-in', { replace: true });
+  }
+
+  const stats = [
+    {
+      label: 'Total Requests',
+      value: requests.length,
+      color: 'var(--teal-dark)'
+    },
+    {
+      label: 'Pending',
+      value: requests.filter(
+        r => r.status === 'pending'
+      ).length,
+      color: '#f97316'
+    },
+    {
+      label: 'Approved',
+      value: requests.filter(
+        r => r.status === 'approved'
+      ).length,
+      color: '#2563eb'
+    },
+    {
+      label: 'Completed',
+      value: requests.filter(
+        r => r.status === 'completed'
+      ).length,
+      color: '#16a34a'
+    },
+    {
+      label: 'Rejected',
+      value: requests.filter(
+        r => r.status === 'rejected'
+      ).length,
+      color: '#dc2626'
+    }
+  ];
+
+  const initials = user?.fullName
+    ?.split(' ')
+    .filter(Boolean)
+    .slice(0, 2)
+    .map(word => word[0])
+    .join('')
+    .toUpperCase() || 'C';
+
   return (
     <div className="dashboard-layout">
-      {/* Sidebar */}
-      <aside className="sidebar" aria-label="Citizen navigation">
-        <div className="sidebar-section-label">My Account</div>
-        <a href="#overview"  className="sidebar-link active">
-          <span className="sidebar-icon">🏠</span> Overview
-        </a>
-        <a href="#requests" className="sidebar-link">
-          <span className="sidebar-icon">📋</span> My Requests
-        </a>
-        <a href="#" className="sidebar-link" onClick={e => { e.preventDefault(); navigate('/request'); }}>
-          <span className="sidebar-icon">🆘</span> New Request
+
+      <aside className="sidebar">
+
+        <div className="sidebar-section-label">
+          My Account
+        </div>
+
+        <a
+          href="#overview"
+          className="sidebar-link active"
+        >
+          🏠 Overview
         </a>
 
-        <div className="sidebar-section-label">System</div>
-        <a href="#" className="sidebar-link" onClick={e => { e.preventDefault(); navigate('/sign-in'); }}>
-          <span className="sidebar-icon">🔄</span> Switch Role
+        <a
+          href="#requests"
+          className="sidebar-link"
+        >
+          📋 My Requests
         </a>
-        <a href="#" className="sidebar-link" onClick={e => { e.preventDefault(); navigate('/'); }}>
-          <span className="sidebar-icon">🏠</span> Home
-        </a>
+
+        <button
+          className="sidebar-link"
+          onClick={() => navigate('/request')}
+        >
+          🆘 New Request
+        </button>
+
+        <div className="sidebar-section-label">
+          System
+        </div>
+
+        <button
+          className="sidebar-link"
+          onClick={() => navigate('/')}
+        >
+          🏠 Home
+        </button>
+
+        <button
+          className="sidebar-link"
+          onClick={handleLogout}
+        >
+          🚪 Logout
+        </button>
 
         <div className="sidebar-user">
-          <div className="sidebar-avatar">SC</div>
-          <div>
-            <div className="sidebar-username">Saouni Citizen</div>
-            <div className="sidebar-role">Citizen · Demo</div>
+
+          <div className="sidebar-avatar">
+            {initials}
           </div>
+
+          <div>
+
+            <div className="sidebar-username">
+              {user?.fullName}
+            </div>
+
+            <div className="sidebar-role">
+              Citizen
+            </div>
+
+          </div>
+
         </div>
+
       </aside>
 
-      {/* Main */}
-      <main className="dashboard-main" id="overview">
+      <main
+        className="dashboard-main"
+        id="overview"
+      >
+
         <div className="page-header">
-          <div className="info-banner demo" role="note" style={{ marginBottom: '1rem' }}>
-            <span aria-hidden="true">⚠️</span>
-            <span><strong>Demo Citizen Dashboard.</strong> All data is fictional for Group 32 coursework prototype.</span>
-          </div>
-          <h1 className="page-title">My Dashboard</h1>
-          <p className="page-subtitle">Track your assistance requests and account status.</p>
+
+          <h1 className="page-title">
+            My Dashboard
+          </h1>
+
+          <p className="page-subtitle">
+            Welcome, {user?.fullName}.
+            Track your assistance requests.
+          </p>
+
         </div>
 
-        {/* Quick action */}
-        <div style={{ marginBottom: '2rem' }}>
-          <button className="btn btn-teal btn-lg" onClick={() => navigate('/request')}>
+        <div
+          style={{
+            marginBottom: '2rem',
+            display: 'flex',
+            gap: '1rem',
+            flexWrap: 'wrap'
+          }}
+        >
+
+          <button
+            className="btn btn-teal btn-lg"
+            onClick={() => navigate('/request')}
+          >
             🚨 Submit New Request
           </button>
+
+          <button
+            className="btn btn-outline"
+            disabled={loading}
+            onClick={() =>
+              setRefreshKey(value => value + 1)
+            }
+          >
+            🔄 Refresh
+          </button>
+
         </div>
 
-        {/* Stats */}
-        <div className="stats-grid" style={{ marginBottom: '2rem' }}>
-          <div className="stat-card">
-            <div className="stat-value" style={{ color: 'var(--teal-dark)' }}>{DEMO_CITIZEN_REQUESTS.length}</div>
-            <div className="stat-label">Total Requests</div>
-          </div>
-          <div className="stat-card">
-            <div className="stat-value" style={{ color: '#8b5cf6' }}>
-              {DEMO_CITIZEN_REQUESTS.filter(r => r.status === 'in-progress').length}
-            </div>
-            <div className="stat-label">In Progress</div>
-          </div>
-          <div className="stat-card">
-            <div className="stat-value" style={{ color: '#22c55e' }}>
-              {DEMO_CITIZEN_REQUESTS.filter(r => r.status === 'resolved').length}
-            </div>
-            <div className="stat-label">Resolved</div>
-          </div>
-          <div className="stat-card">
-            <div className="stat-value" style={{ color: '#f97316' }}>
-              {DEMO_CITIZEN_REQUESTS.filter(r => r.status === 'pending').length}
-            </div>
-            <div className="stat-label">Pending</div>
-          </div>
-        </div>
+        {loading && (
+          <p role="status">Loading your requests...</p>
+        )}
 
-        {/* Request list */}
-        <div id="requests">
-          <h2 className="page-title" style={{ fontSize: '1.1rem', marginBottom: '1rem' }}>My Requests</h2>
-          <div className="request-list" role="list">
-            {DEMO_CITIZEN_REQUESTS.map(req => {
-              const urgMeta = URGENCY_LEVELS.find(u => u.value === req.urgency);
-              return (
-                <article
-                  key={req.id}
-                  className="request-card"
-                  role="listitem"
-                  style={{ '--urgency-color': urgMeta?.color ?? 'var(--teal)' }}
+        {error && (
+          <div className="form-error" role="alert">
+            {error}
+          </div>
+        )}
+
+        {!loading && !error && (
+          <>
+
+            <div
+              className="stats-grid"
+              style={{ marginBottom: '2rem' }}
+            >
+
+              {stats.map(stat => (
+                <div
+                  className="stat-card"
+                  key={stat.label}
                 >
-                  <div className="request-card-header">
-                    <div style={{ flex: 1 }}>
-                      <div className="request-id">{req.id}</div>
-                      <div className="request-name">{req.aidType}</div>
-                      <div className="request-aidtype">{req.location}</div>
-                    </div>
-                    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '0.4rem' }}>
-                      <UrgencyChip urgency={req.urgency} />
-                      <StatusChip  status={req.status} />
-                    </div>
+
+                  <div
+                    className="stat-value"
+                    style={{ color: stat.color }}
+                  >
+                    {stat.value}
                   </div>
-                  <p className="request-desc">{req.description}</p>
-                  <div className="request-card-footer">
-                    <span>🕐 {formatDate(req.submittedAt)}</span>
-                    {req.latitude && (
-                      <>
-                        <span className="dot">·</span>
-                        <span>📍 {Number(req.latitude).toFixed(4)}, {Number(req.longitude).toFixed(4)}</span>
-                      </>
-                    )}
-                    {req.peopleAffected && (
-                      <>
-                        <span className="dot">·</span>
-                        <span>👥 {req.peopleAffected} affected</span>
-                      </>
-                    )}
+
+                  <div className="stat-label">
+                    {stat.label}
                   </div>
-                </article>
-              );
-            })}
-          </div>
-        </div>
+
+                </div>
+              ))}
+
+            </div>
+
+            <div id="requests">
+
+              <h2
+                className="page-title"
+                style={{
+                  fontSize: '1.1rem',
+                  marginBottom: '1rem'
+                }}
+              >
+                My Requests
+              </h2>
+
+              {requests.length === 0 && (
+                <div className="card card-padded">
+                  You have not submitted any assistance
+                  requests yet.
+                </div>
+              )}
+
+              <div className="request-list">
+
+                {requests.map(req => {
+                  const urgency = URGENCY_LEVELS.find(
+                    u => u.value === req.urgency
+                  );
+
+                  return (
+                    <article
+                      key={req.id}
+                      className="request-card"
+                      style={{
+                        '--urgency-color':
+                          urgency?.color || 'var(--teal)'
+                      }}
+                    >
+
+                      <div className="request-card-header">
+
+                        <div style={{ flex: 1 }}>
+
+                          <div className="request-id">
+                            REQ-{req.id}
+                          </div>
+
+                          <div className="request-name">
+                            {req.aidType}
+                          </div>
+
+                          <div className="request-aidtype">
+                            {req.location}
+                          </div>
+
+                        </div>
+
+                        <div style={{
+                          display: 'flex',
+                          flexDirection: 'column',
+                          gap: '0.4rem'
+                        }}>
+
+                          <UrgencyChip
+                            urgency={req.urgency}
+                          />
+
+                          <StatusChip
+                            status={req.status}
+                          />
+
+                        </div>
+
+                      </div>
+
+                      <p className="request-desc">
+                        {req.description}
+                      </p>
+
+                      <div className="request-card-footer">
+
+                        <span>
+                          🕐 {formatDate(req.submittedAt)}
+                        </span>
+
+                        <span>
+                          👥 {req.peopleAffected} affected
+                        </span>
+
+                        {req.latitude != null &&
+                          req.longitude != null && (
+                            <span>
+                              📍 {Number(req.latitude).toFixed(4)},
+                              {' '}
+                              {Number(req.longitude).toFixed(4)}
+                            </span>
+                          )}
+
+                      </div>
+
+                    </article>
+                  );
+                })}
+
+              </div>
+
+            </div>
+
+          </>
+        )}
+
       </main>
+
     </div>
   );
 }
