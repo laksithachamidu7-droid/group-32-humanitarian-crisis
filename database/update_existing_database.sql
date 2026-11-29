@@ -82,6 +82,56 @@ BEGIN TRY
     IF NOT EXISTS (SELECT 1 FROM sys.check_constraints WHERE parent_object_id = OBJECT_ID(N'dbo.ResourceAllocations') AND name = N'CK_ResourceAllocations_Quantity')
         ALTER TABLE dbo.ResourceAllocations ADD CONSTRAINT CK_ResourceAllocations_Quantity CHECK (Quantity > 0);
 
+        -- Prevent duplicate active volunteer assignments
+    IF OBJECT_ID(N'dbo.VolunteerAssignments', N'U') IS NULL
+        THROW 51020, 'VolunteerAssignments table was not found.', 1;
+
+    IF NOT EXISTS (
+        SELECT 1
+        FROM sys.indexes
+        WHERE object_id = OBJECT_ID(N'dbo.VolunteerAssignments')
+        AND name = N'UX_VolunteerAssignments_Active'
+    )
+    BEGIN
+        IF EXISTS (
+            SELECT VolunteerId, RequestId
+            FROM dbo.VolunteerAssignments
+            WHERE Status IN ('Assigned', 'Accepted')
+            AND RequestId IS NOT NULL
+            GROUP BY VolunteerId, RequestId
+            HAVING COUNT(*) > 1
+        )
+            THROW 51021, 'Duplicate active volunteer assignments exist.', 1;
+
+        CREATE UNIQUE INDEX UX_VolunteerAssignments_Active
+        ON dbo.VolunteerAssignments (VolunteerId, RequestId)
+        WHERE Status IN ('Assigned', 'Accepted')
+        AND RequestId IS NOT NULL;
+    END;
+    IF OBJECT_ID(N'dbo.ShelterAllocations', N'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.ShelterAllocations (
+        AllocationId INT IDENTITY(1,1) PRIMARY KEY,
+        ShelterId INT NOT NULL,
+        RequestId INT NOT NULL,
+        PeopleAllocated INT NOT NULL,
+        AllocatedAt DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME(),
+
+        CONSTRAINT FK_ShelterAllocations_Shelters
+            FOREIGN KEY (ShelterId)
+            REFERENCES dbo.Shelters(ShelterId),
+
+        CONSTRAINT FK_ShelterAllocations_AssistanceRequests
+            FOREIGN KEY (RequestId)
+            REFERENCES dbo.AssistanceRequests(RequestId),
+
+        CONSTRAINT CK_ShelterAllocations_PeopleAllocated
+            CHECK (PeopleAllocated > 0),
+
+        CONSTRAINT UQ_ShelterAllocations_Request
+            UNIQUE (RequestId)
+    );
+END;
     COMMIT TRANSACTION;
     PRINT 'Database update completed. Existing rows were not deleted.';
 END TRY

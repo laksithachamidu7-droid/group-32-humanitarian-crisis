@@ -28,6 +28,8 @@ public partial class ReliefAIDbContext : DbContext
 
     public virtual DbSet<Shelter> Shelters { get; set; }
 
+    public virtual DbSet<ShelterAllocation> ShelterAllocations { get; set; }
+
     public virtual DbSet<User> Users { get; set; }
 
     public virtual DbSet<Volunteer> Volunteers { get; set; }
@@ -185,7 +187,10 @@ public partial class ReliefAIDbContext : DbContext
         modelBuilder.Entity<VolunteerAssignment>(entity =>
         {
             entity.HasKey(e => e.AssignmentId).HasName("PK__Voluntee__32499E7767F6B5FD");
-
+entity.HasIndex(e => new { e.VolunteerId, e.RequestId })
+    .HasDatabaseName("UX_VolunteerAssignments_Active")
+    .IsUnique()
+    .HasFilter("[Status] IN ('Assigned', 'Accepted') AND [RequestId] IS NOT NULL");
             entity.Property(e => e.AssignedAt).HasDefaultValueSql("(getdate())");
             entity.Property(e => e.Status)
                 .HasMaxLength(30)
@@ -202,6 +207,31 @@ public partial class ReliefAIDbContext : DbContext
                 .HasConstraintName("FK__Volunteer__Volun__68487DD7");
         });
 
+        modelBuilder.Entity<ShelterAllocation>(entity =>
+{
+    entity.ToTable("ShelterAllocations");
+
+    entity.HasKey(e => e.AllocationId);
+
+    entity.HasIndex(e => e.RequestId)
+        .IsUnique()
+        .HasDatabaseName("UQ_ShelterAllocations_Request");
+
+    entity.Property(e => e.AllocatedAt)
+        .HasDefaultValueSql("SYSUTCDATETIME()");
+
+    entity.HasOne(e => e.Shelter)
+        .WithMany()
+        .HasForeignKey(e => e.ShelterId)
+        .OnDelete(DeleteBehavior.NoAction)
+        .HasConstraintName("FK_ShelterAllocations_Shelters");
+
+    entity.HasOne(e => e.Request)
+        .WithMany()
+        .HasForeignKey(e => e.RequestId)
+        .OnDelete(DeleteBehavior.NoAction)
+        .HasConstraintName("FK_ShelterAllocations_AssistanceRequests");
+});
         OnModelCreatingPartial(modelBuilder);
     }
 

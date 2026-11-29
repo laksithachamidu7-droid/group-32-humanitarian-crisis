@@ -26,6 +26,30 @@ namespace ReliefAI.Api.Controllers
             return await _context.Shelters.ToListAsync();
         }
 
+        // GET: api/Shelters/available
+[HttpGet("available")]
+public async Task<IActionResult> GetAvailableShelters()
+{
+    var shelters = await _context.Shelters
+        .AsNoTracking()
+        .Where(s => s.CurrentOccupancy < s.Capacity)
+        .Select(s => new
+        {
+            s.ShelterId,
+            s.ShelterName,
+            s.Location,
+            s.Latitude,
+            s.Longitude,
+            s.Capacity,
+            s.CurrentOccupancy,
+            AvailableCapacity =
+                s.Capacity - s.CurrentOccupancy
+        })
+        .ToListAsync();
+
+    return Ok(shelters);
+}
+
         // GET: api/Shelters/5
         [HttpGet("{id}")]
         public async Task<ActionResult<Shelter>> GetShelter(int id)
