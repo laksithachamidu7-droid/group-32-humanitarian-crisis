@@ -12,6 +12,8 @@ namespace ReliefAI.Api.Data
 
         public DbSet<Resource> Resources { get; set; }
 
+        public DbSet<Shelter> Shelters { get; set; }
+
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
             base.OnModelCreating(modelBuilder);
@@ -19,6 +21,30 @@ namespace ReliefAI.Api.Data
             modelBuilder.Entity<Resource>()
                 .Property(r => r.Quantity)
                 .HasDefaultValue(0);
+
+            modelBuilder.Entity<Shelter>(entity =>
+            {
+                entity.ToTable("Shelters");
+
+                entity.HasKey(s => s.ShelterId);
+
+                entity.Property(s => s.ShelterName)
+                    .IsRequired()
+                    .HasMaxLength(150);
+
+                entity.Property(s => s.Location)
+                    .IsRequired()
+                    .HasMaxLength(200);
+
+                entity.Property(s => s.Latitude)
+                    .HasPrecision(10, 7);
+
+                entity.Property(s => s.Longitude)
+                    .HasPrecision(10, 7);
+
+                entity.Property(s => s.CurrentOccupancy)
+                    .HasDefaultValue(0);
+            });
         }
     }
 }
