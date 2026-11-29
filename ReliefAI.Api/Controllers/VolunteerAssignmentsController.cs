@@ -125,11 +125,15 @@ public class VolunteerAssignmentsController : ControllerBase
         if (!validRole)
             return BadRequest("Invalid volunteer role.");
 
-        var requestExists = await _context.AssistanceRequests
-            .AnyAsync(r => r.RequestId == dto.RequestId);
+        var request = await _context.AssistanceRequests
+    .AsNoTracking()
+    .FirstOrDefaultAsync(r => r.RequestId == dto.RequestId);
 
-        if (!requestExists)
-            return NotFound("Assistance request not found.");
+if (request == null)
+    return NotFound("Assistance request not found.");
+
+if (request.Status != "Approved")
+    return BadRequest("Only approved requests can be assigned to volunteers.");
 
         var duplicate = await _context.VolunteerAssignments
             .AnyAsync(a =>
@@ -152,7 +156,17 @@ public class VolunteerAssignmentsController : ControllerBase
 
         _context.VolunteerAssignments.Add(assignment);
 
-        await _context.SaveChangesAsync();
+        try
+{
+    await _context.SaveChangesAsync();
+}
+catch (DbUpdateException ex) when (
+    ex.InnerException is Microsoft.Data.SqlClient.SqlException sqlEx &&
+    (sqlEx.Number == 2601 || sqlEx.Number == 2627) &&
+    sqlEx.Message.Contains("UX_VolunteerAssignments_Active"))
+{
+    return Conflict("Active assignment already exists.");
+}
 
         return CreatedAtAction(
             nameof(GetAssignment),

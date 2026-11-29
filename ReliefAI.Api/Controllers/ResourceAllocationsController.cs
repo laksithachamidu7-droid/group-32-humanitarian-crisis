@@ -69,11 +69,15 @@ public class ResourceAllocationsController : ControllerBase
         await using var transaction =
             await _context.Database.BeginTransactionAsync();
 
-        var requestExists = await _context.AssistanceRequests
-            .AnyAsync(r => r.RequestId == dto.RequestId);
+        var request = await _context.AssistanceRequests
+            .AsNoTracking()
+            .FirstOrDefaultAsync(r => r.RequestId == dto.RequestId);
 
-        if (!requestExists)
-            return NotFound("Assistance request not found.");
+       if (request == null)
+           return NotFound("Assistance request not found.");
+
+       if (request.Status != "Approved")
+           return BadRequest("Only approved requests can receive resources.");
 
         var resourceExists = await _context.Resources
             .AnyAsync(r => r.ResourceId == dto.ResourceId);

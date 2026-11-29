@@ -83,6 +83,29 @@ CREATE TABLE Shelters (
         )
 );
 GO
+-- Shelter Allocations
+CREATE TABLE ShelterAllocations (
+    AllocationId INT IDENTITY(1,1) PRIMARY KEY,
+    ShelterId INT NOT NULL,
+    RequestId INT NOT NULL,
+    PeopleAllocated INT NOT NULL,
+    AllocatedAt DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME(),
+
+    CONSTRAINT FK_ShelterAllocations_Shelters
+        FOREIGN KEY (ShelterId)
+        REFERENCES Shelters(ShelterId),
+
+    CONSTRAINT FK_ShelterAllocations_AssistanceRequests
+        FOREIGN KEY (RequestId)
+        REFERENCES AssistanceRequests(RequestId),
+
+    CONSTRAINT CK_ShelterAllocations_PeopleAllocated
+        CHECK (PeopleAllocated > 0),
+
+    CONSTRAINT UQ_ShelterAllocations_Request
+        UNIQUE (RequestId)
+);
+GO
 
 -- 6. Volunteers
 CREATE TABLE Volunteers (
@@ -133,6 +156,11 @@ CREATE TABLE VolunteerAssignments (
     CONSTRAINT FK_VolunteerAssignments_AssistanceRequests
         FOREIGN KEY (RequestId) REFERENCES AssistanceRequests(RequestId)
 );
+GO
+CREATE UNIQUE INDEX UX_VolunteerAssignments_Active
+ON VolunteerAssignments (VolunteerId, RequestId)
+WHERE Status IN ('Assigned', 'Accepted')
+AND RequestId IS NOT NULL;
 GO
 
 -- 9. AIRecommendations
