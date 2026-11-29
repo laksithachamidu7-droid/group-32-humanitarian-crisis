@@ -1,208 +1,403 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { SAMPLE_REQUESTS, URGENCY_LEVELS, STATUS_META } from '../data/sampleData';
-import { UrgencyChip, StatusChip } from '../components/Chips';
 
-const ALL_FILTER = 'all';
+import { useAuth } from '../context/AuthContext';
 
-function formatRelativeTime(isoString) {
-  const diff  = Date.now() - new Date(isoString).getTime();
-  const mins  = Math.floor(diff / 60000);
-  const hours = Math.floor(mins / 60);
-  if (hours > 0) return `${hours}h ago`;
-  if (mins  > 0) return `${mins}m ago`;
-  return 'Just now';
-}
+import {
+  getAllRequests,
+  normalizeRequest
+} from '../services/requestService';
 
-function ScoreBar({ score }) {
-  const color =
-    score >= 90 ? '#ef4444' :
-    score >= 70 ? '#f97316' :
-    score >= 50 ? '#eab308' : '#22c55e';
-  return (
-    <span style={{
-      display: 'inline-flex', alignItems: 'center', gap: '0.3rem',
-      fontSize: '0.72rem', color, fontWeight: 700,
-    }}>
-      <span aria-hidden="true">🤖</span> AI {score}
-    </span>
-  );
+import {
+  UrgencyChip,
+  StatusChip
+} from '../components/Chips';
+
+import { URGENCY_LEVELS } from '../data/sampleData';
+
+const PRIORITY = {
+  critical: 4,
+  high: 3,
+  medium: 2,
+  low: 1
+};
+
+const FILTERS = [
+  { id: 'all', label: 'All Requests' },
+  { id: 'critical', label: '🔴 Critical' },
+  { id: 'high', label: '🟠 High' },
+  { id: 'medium', label: '🟡 Medium' },
+  { id: 'low', label: '🟢 Low' },
+  { id: 'pending', label: 'Pending' },
+  { id: 'approved', label: 'Approved' },
+  { id: 'completed', label: 'Completed' },
+  { id: 'rejected', label: 'Rejected' }
+];
+
+function formatDate(value) {
+  if (!value) return 'Date unavailable';
+
+  return new Date(value).toLocaleString('en-GB');
 }
 
 export default function CoordinatorDashboard() {
   const navigate = useNavigate();
-  const [filter, setFilter] = useState(ALL_FILTER);
 
-  const counts = {
-    total:      SAMPLE_REQUESTS.length,
-    critical:   SAMPLE_REQUESTS.filter(r => r.urgency === 'critical').length,
-    pending:    SAMPLE_REQUESTS.filter(r => r.status  === 'pending').length,
-    inProgress: SAMPLE_REQUESTS.filter(r => r.status  === 'in-progress').length,
-  };
+  const { user, token, logout } = useAuth();
 
-  const filters = [
-    { id: ALL_FILTER,    label: 'All Requests' },
-    { id: 'critical',    label: '🔴 Critical'   },
-    { id: 'high',        label: '🟠 High'        },
-    { id: 'medium',      label: '🟡 Medium'      },
-    { id: 'low',         label: '🟢 Low'         },
-    { id: 'pending',     label: 'Pending'        },
-    { id: 'in-progress', label: 'In Progress'    },
-    { id: 'resolved',    label: 'Resolved'       },
+  const [requests, setRequests] = useState([]);
+  const [filter, setFilter] = useState('all');
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [refreshKey, setRefreshKey] = useState(0);
+
+  useEffect(() => {
+    let active = true;
+
+    async function loadRequests() {
+      setLoading(true);
+      setError('');
+
+      try {
+        const data = await getAllRequests(token);
+
+        if (active) {
+          setRequests(data.map(normalizeRequest));
+        }
+      } catch (err) {
+        if (active) setError(err.message);
+      } finally {
+        if (active) setLoading(false);
+      }
+    }
+
+    loadRequests();
+
+    return () => {
+      active = false;
+    };
+  }, [token, refreshKey]);
+
+  function handleLogout() {
+    logout();
+    navigate('/sign-in', { replace: true });
+  }
+
+  const counts = [
+    {
+      label: 'Total Requests',
+      value: requests.length,
+      color: 'var(--teal-dark)'
+    },
+    {
+      label: 'Critical',
+      value: requests.filter(
+        r => r.urgency === 'critical'
+      ).length,
+      color: '#ef4444'
+    },
+    {
+      label: 'Pending',
+      value: requests.filter(
+        r => r.status === 'pending'
+      ).length,
+      color: '#f97316'
+    },
+    {
+      label: 'Approved',
+      value: requests.filter(
+        r => r.status === 'approved'
+      ).length,
+      color: '#2563eb'
+    },
+    {
+      label: 'Completed',
+      value: requests.filter(
+        r => r.status === 'completed'
+      ).length,
+      color: '#16a34a'
+    },
+    {
+      label: 'Rejected',
+      value: requests.filter(
+        r => r.status === 'rejected'
+      ).length,
+      color: '#dc2626'
+    }
   ];
 
-  const getUrgencyColor = (urgency) =>
-    URGENCY_LEVELS.find(u => u.value === urgency)?.color ?? 'var(--teal)';
+  const filtered = filter === 'all'
+    ? requests
+    : requests.filter(
+        r => r.urgency === filter ||
+             r.status === filter
+      );
 
-  const filtered =
-    filter === ALL_FILTER
-      ? SAMPLE_REQUESTS
-      : SAMPLE_REQUESTS.filter(r => r.urgency === filter || r.status === filter);
+  const sorted = [...filtered].sort((a, b) => {
+    const priorityDifference =
+      (PRIORITY[b.urgency] || 0) -
+      (PRIORITY[a.urgency] || 0);
 
-  const sorted = [...filtered].sort(
-    (a, b) => b.aiRecommendation.priorityScore - a.aiRecommendation.priorityScore
-  );
+    if (priorityDifference !== 0) {
+      return priorityDifference;
+    }
+
+    return new Date(b.submittedAt || 0) -
+           new Date(a.submittedAt || 0);
+  });
+
+  const initials = user?.fullName
+    ?.split(' ')
+    .filter(Boolean)
+    .slice(0, 2)
+    .map(word => word[0])
+    .join('')
+    .toUpperCase() || 'A';
 
   return (
     <div className="dashboard-layout">
-      {/* ── Sidebar ──────────────────────────────────────────── */}
-      <aside className="sidebar" aria-label="Coordinator navigation">
-        <div className="sidebar-section-label">Coordinator</div>
-        <a href="#overview"  className="sidebar-link active">
-          <span className="sidebar-icon">📊</span> Overview
-        </a>
-        <a href="#requests"  className="sidebar-link">
-          <span className="sidebar-icon">📋</span> All Requests
+
+      <aside className="sidebar">
+
+        <div className="sidebar-section-label">
+          Coordinator
+        </div>
+
+        <a href="#overview" className="sidebar-link active">
+          📊 Overview
         </a>
 
-        <div className="sidebar-section-label">System</div>
-        <a href="#" className="sidebar-link" onClick={e => { e.preventDefault(); navigate('/sign-in'); }}>
-          <span className="sidebar-icon">🔄</span> Switch Role
+        <a href="#requests" className="sidebar-link">
+          📋 All Requests
         </a>
-        <a href="#" className="sidebar-link" onClick={e => { e.preventDefault(); navigate('/'); }}>
-          <span className="sidebar-icon">🏠</span> Home
-        </a>
+
+        <div className="sidebar-section-label">
+          System
+        </div>
+
+        <button
+          className="sidebar-link"
+          onClick={() => navigate('/')}
+        >
+          🏠 Home
+        </button>
+
+        <button
+          className="sidebar-link"
+          onClick={handleLogout}
+        >
+          🚪 Logout
+        </button>
 
         <div className="sidebar-user">
-          <div className="sidebar-avatar">KC</div>
-          <div>
-            <div className="sidebar-username">K. Coordinator</div>
-            <div className="sidebar-role">Coordinator · Demo</div>
+
+          <div className="sidebar-avatar">
+            {initials}
           </div>
+
+          <div>
+            <div className="sidebar-username">
+              {user?.fullName}
+            </div>
+
+            <div className="sidebar-role">
+              Coordinator / Admin
+            </div>
+          </div>
+
         </div>
+
       </aside>
 
-      {/* ── Main ─────────────────────────────────────────────── */}
       <main className="dashboard-main" id="overview">
-        {/* Header */}
+
         <div className="page-header">
-          <div className="info-banner demo" role="note" style={{ marginBottom: '1rem' }}>
-            <span aria-hidden="true">⚠️</span>
-            <span>
-              <strong>Demo Data Only.</strong> These are fictional sample requests for the Group 32 prototype.
-              AI scores are pre-computed static values — no live AI service is connected.
-            </span>
-          </div>
-          <h1 className="page-title">Coordinator Dashboard</h1>
+
+          <h1 className="page-title">
+            Coordinator Dashboard
+          </h1>
+
           <p className="page-subtitle">
-            Review and manage incoming humanitarian aid requests.
-            Click any card to see full details and AI priority recommendations.
+            Review and manage incoming humanitarian
+            assistance requests.
           </p>
+
         </div>
 
-        {/* Stats */}
-        <div className="stats-grid" role="region" aria-label="Summary statistics" id="overview-stats">
-          <div className="stat-card">
-            <div className="stat-value" style={{ color: 'var(--teal-dark)' }}>{counts.total}</div>
-            <div className="stat-label">Total Requests</div>
-          </div>
-          <div className="stat-card">
-            <div className="stat-value" style={{ color: '#ef4444' }}>{counts.critical}</div>
-            <div className="stat-label">Critical</div>
-          </div>
-          <div className="stat-card">
-            <div className="stat-value" style={{ color: '#f97316' }}>{counts.pending}</div>
-            <div className="stat-label">Pending</div>
-          </div>
-          <div className="stat-card">
-            <div className="stat-value" style={{ color: '#8b5cf6' }}>{counts.inProgress}</div>
-            <div className="stat-label">In Progress</div>
-          </div>
-        </div>
+        <button
+          className="btn btn-outline"
+          disabled={loading}
+          style={{ marginBottom: '1.5rem' }}
+          onClick={() =>
+            setRefreshKey(value => value + 1)
+          }
+        >
+          🔄 Refresh Requests
+        </button>
 
-        {/* Filter pills */}
-        <div id="requests">
-          <div className="filter-row" role="group" aria-label="Filter requests">
-            {filters.map(f => (
-              <button
-                key={f.id}
-                id={`filter-${f.id}`}
-                className={`filter-pill${filter === f.id ? ' active' : ''}`}
-                onClick={() => setFilter(f.id)}
-                aria-pressed={filter === f.id}
+        {loading && (
+          <p role="status">Loading requests...</p>
+        )}
+
+        {error && (
+          <div className="form-error" role="alert">
+            {error}
+          </div>
+        )}
+
+        {!loading && !error && (
+          <>
+
+            <div className="stats-grid">
+
+              {counts.map(stat => (
+                <div
+                  className="stat-card"
+                  key={stat.label}
+                >
+
+                  <div
+                    className="stat-value"
+                    style={{ color: stat.color }}
+                  >
+                    {stat.value}
+                  </div>
+
+                  <div className="stat-label">
+                    {stat.label}
+                  </div>
+
+                </div>
+              ))}
+
+            </div>
+
+            <div
+              id="requests"
+              style={{ marginTop: '2rem' }}
+            >
+
+              <div className="filter-row">
+
+                {FILTERS.map(item => (
+                  <button
+                    key={item.id}
+                    className={`filter-pill${
+                      filter === item.id ? ' active' : ''
+                    }`}
+                    onClick={() => setFilter(item.id)}
+                    aria-pressed={filter === item.id}
+                  >
+                    {item.label}
+                  </button>
+                ))}
+
+              </div>
+
+              <p
+                className="text-muted text-sm"
+                style={{ marginBottom: '1rem' }}
               >
-                {f.label}
-              </button>
-            ))}
-          </div>
-
-          <p className="text-muted text-sm mb-2" aria-live="polite" style={{ marginBottom: '0.75rem' }}>
-            Showing {sorted.length} of {SAMPLE_REQUESTS.length} requests (sorted by AI priority score)
-          </p>
-
-          {/* Request list */}
-          <div className="request-list" role="list">
-            {sorted.length === 0 && (
-              <p className="text-muted" style={{ padding: '2rem', textAlign: 'center' }}>
-                No requests match this filter.
+                Showing {sorted.length} of {requests.length}
+                {' '}requests — sorted by reported urgency.
               </p>
-            )}
 
-            {sorted.map(req => (
-              <article
-                key={req.id}
-                className="request-card"
-                id={`request-card-${req.id}`}
-                role="listitem"
-                onClick={() => navigate(`/request/${req.id}`)}
-                onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') navigate(`/request/${req.id}`); }}
-                tabIndex={0}
-                aria-label={`${req.id} — ${req.citizenName} — ${req.aidType} — ${req.urgency} urgency`}
-                style={{ '--urgency-color': getUrgencyColor(req.urgency), cursor: 'pointer' }}
-              >
-                <div className="request-card-header">
-                  <div style={{ flex: 1 }}>
-                    <div className="request-id">{req.id}</div>
-                    <div className="request-name">{req.citizenName}</div>
-                    <div className="request-aidtype">{req.aidType}</div>
+              <div className="request-list">
+
+                {sorted.length === 0 && (
+                  <div className="card card-padded">
+                    No requests match this filter.
                   </div>
-                  <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '0.4rem' }}>
-                    <UrgencyChip urgency={req.urgency} />
-                    <StatusChip  status={req.status}  />
-                  </div>
-                </div>
+                )}
 
-                <p className="request-desc">{req.description}</p>
+                {sorted.map(req => (
+                  <article
+                    key={req.id}
+                    className="request-card"
+                    style={{
+                      '--urgency-color':
+                        URGENCY_LEVELS.find(
+                          u => u.value === req.urgency
+                        )?.color || 'var(--teal)'
+                    }}
+                  >
 
-                <div className="request-card-footer">
-                  <span>📍 {req.location}</span>
-                  <span className="dot">·</span>
-                  <span>🕐 {formatRelativeTime(req.submittedAt)}</span>
-                  {req.peopleAffected && (
-                    <>
-                      <span className="dot">·</span>
-                      <span>👥 {req.peopleAffected}</span>
-                    </>
-                  )}
-                  <span className="dot">·</span>
-                  <ScoreBar score={req.aiRecommendation.priorityScore} />
-                  <span className="arrow-icon" aria-hidden="true">→</span>
-                </div>
-              </article>
-            ))}
-          </div>
-        </div>
+                    <div className="request-card-header">
+
+                      <div style={{ flex: 1 }}>
+
+                        <div className="request-id">
+                          REQ-{req.id}
+                        </div>
+
+                        <div className="request-name">
+                          {req.citizenName}
+                        </div>
+
+                        <div className="request-aidtype">
+                          {req.aidType}
+                        </div>
+
+                      </div>
+
+                      <div style={{
+                        display: 'flex',
+                        flexDirection: 'column',
+                        gap: '0.4rem'
+                      }}>
+
+                        <UrgencyChip
+                          urgency={req.urgency}
+                        />
+
+                        <StatusChip
+                          status={req.status}
+                        />
+
+                      </div>
+
+                    </div>
+
+                    <p className="request-desc">
+                      {req.description}
+                    </p>
+
+                    <div className="request-card-footer">
+
+                      <span>📍 {req.location}</span>
+
+                      <span>
+                        👥 {req.peopleAffected} affected
+                      </span>
+
+                      <span>
+                        🕐 {formatDate(req.submittedAt)}
+                      </span>
+
+                    </div>
+
+                    <button
+                      className="btn btn-teal btn-sm"
+                      style={{ marginTop: '1rem' }}
+                      onClick={() =>
+                        navigate(`/request/${req.id}`)
+                      }
+                    >
+                      View Details →
+                    </button>
+
+                  </article>
+                ))}
+
+              </div>
+
+            </div>
+
+          </>
+        )}
+
       </main>
+
     </div>
   );
 }

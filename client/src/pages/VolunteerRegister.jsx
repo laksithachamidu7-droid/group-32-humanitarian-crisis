@@ -1,180 +1,247 @@
 import { useState } from 'react';
-import { useNavigate, Link } from 'react-router-dom';
+import {
+  useNavigate,
+  Link,
+  useLocation
+} from 'react-router-dom';
 
-const SKILLS = ['Medical First Aid', 'Search & Rescue', 'Logistics & Transport', 'Counselling', 'Water & Sanitation', 'Shelter Construction', 'Communication & IT', 'Community Outreach'];
-const DISTRICTS = ['Colombo','Gampaha','Kalutara','Kandy','Matale','Nuwara Eliya','Galle', 'Matara', 'Hambantota','Jaffna', 'Kilinochchi', 'Mannar',  'Mullaitivu','Vavuniya', 'Trincomalee','Batticaloa', 'Ampara', 'Kurunegala', 'Puttalam', 'Anuradhapura','Polonnaruwa','Badulla', 'Monaragala','Ratnapura','Kegalle'];
+import { register } from '../services/authService';
 
 export default function VolunteerRegister() {
   const navigate = useNavigate();
+  const location = useLocation();
+
   const [form, setForm] = useState({
-    fullName: '', email: '', phone: '', nic: '',
-    district: '', skill: '', experience: '', availability: '',
-    agreeTerms: false,
+    fullName: '',
+    email: '',
+    phone: '',
+    password: '',
+    confirmPassword: '',
+    role: location.pathname === '/volunteer-register'
+      ? 'Volunteer'
+      : 'Victim'
   });
-  const [errors, setErrors]       = useState({});
+
+  const [error, setError] = useState('');
+  const [loading, setLoading] = useState(false);
   const [submitted, setSubmitted] = useState(false);
 
-  const set = (field, value) => {
-    setForm(f => ({ ...f, [field]: value }));
-    if (errors[field]) setErrors(e => ({ ...e, [field]: undefined }));
-  };
+  function set(field, value) {
+    setForm(previous => ({
+      ...previous,
+      [field]: value
+    }));
 
-  const validate = () => {
-    const e = {};
-    if (!form.fullName.trim())  e.fullName  = 'Full name is required.';
-    if (!form.email.trim())     e.email     = 'Email is required.';
-    if (!form.phone.trim())     e.phone     = 'Phone number is required.';
-    if (!form.district)         e.district  = 'Please select your district.';
-    if (!form.skill)            e.skill     = 'Please select your primary skill.';
-    if (!form.agreeTerms)       e.agreeTerms = 'You must agree to the volunteer terms.';
-    return e;
-  };
+    setError('');
+  }
 
-  const handleSubmit = (e) => {
+  async function handleSubmit(e) {
     e.preventDefault();
-    const errs = validate();
-    if (Object.keys(errs).length > 0) { setErrors(errs); return; }
-    setSubmitted(true);
-  };
+    setError('');
+
+    if (form.fullName.trim().length < 2) {
+      setError('Please enter your full name.');
+      return;
+    }
+
+    if (!/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^a-zA-Z0-9]).{8,100}$/.test(form.password)) {
+      setError(
+        'Password must contain at least 8 characters, uppercase, lowercase, a number and a special character.'
+      );
+      return;
+    }
+
+    if (form.password !== form.confirmPassword) {
+      setError('Passwords do not match.');
+      return;
+    }
+
+    setLoading(true);
+
+    try {
+      await register({
+        fullName: form.fullName.trim(),
+        email: form.email.trim(),
+        phone: form.phone.trim() || null,
+        password: form.password,
+        role: form.role
+      });
+
+      setSubmitted(true);
+
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setLoading(false);
+    }
+  }
 
   if (submitted) {
     return (
       <div className="auth-page">
-        <div className="auth-card" style={{ textAlign: 'center' }}>
-          <div style={{ fontSize: '3.5rem', marginBottom: '0.75rem' }}>🎉</div>
-          <h2 style={{ fontSize: '1.4rem', fontWeight: 800, color: 'var(--navy)', marginBottom: '0.4rem' }}>
-            Application Received!
-          </h2>
-          <p className="text-muted text-sm" style={{ marginBottom: '1.25rem', lineHeight: 1.65 }}>
-            Thank you, <strong>{form.fullName}</strong>! Your volunteer application has been submitted
-            for review. <strong>(Demo only — no data was saved.)</strong>
+        <div className="auth-card text-center">
+
+          <div style={{ fontSize: '3rem' }}>✅</div>
+
+          <h2>Registration Successful!</h2>
+
+          <p style={{ margin: '1rem 0' }}>
+            Your RELIEF AI account has been created.
           </p>
-          <div className="info-banner info" style={{ textAlign: 'left', marginBottom: '1.25rem' }}>
-            <span aria-hidden="true">ℹ️</span>
-            <span>In a real system you would receive a confirmation email at <strong>{form.email}</strong> within 24 hours.</span>
-          </div>
-          <button className="btn btn-teal btn-full" onClick={() => navigate('/sign-in')}>
+
+          <button
+            className="btn btn-teal btn-full"
+            onClick={() => navigate('/sign-in')}
+          >
             Sign In →
           </button>
-          <button className="btn btn-ghost btn-full" style={{ marginTop: '0.6rem' }} onClick={() => navigate('/')}>
-            ← Back to Home
+
+          <button
+            className="btn btn-ghost btn-full"
+            style={{ marginTop: '0.6rem' }}
+            onClick={() => navigate('/')}
+          >
+            Back to Home
           </button>
+
         </div>
       </div>
     );
   }
 
   return (
-    <div className="auth-page" style={{ alignItems: 'flex-start', paddingTop: '2.5rem', paddingBottom: '3rem' }}>
-      <div className="auth-card" style={{ maxWidth: 520 }}>
+    <div className="auth-page">
+      <div className="auth-card">
+
         <div className="auth-logo">
+
           <div style={{
-            width: 52, height: 52, borderRadius: 14,
+            width: 52,
+            height: 52,
+            borderRadius: 14,
             background: 'linear-gradient(135deg, var(--teal), var(--navy))',
-            display: 'flex', alignItems: 'center', justifyContent: 'center',
-            color: 'white', fontSize: '1.4rem', margin: '0 auto 0.75rem',
-          }}>🤝</div>
-          <div className="auth-title">Become a Volunteer</div>
-          <div className="auth-sub">Join Sri Lanka's crisis response network</div>
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            color: 'white',
+            fontSize: '1.5rem',
+            margin: '0 auto 0.75rem'
+          }}>
+            🛡️
+          </div>
+
+          <div className="auth-title">
+            Create Account
+          </div>
+
+          <div className="auth-sub">
+            Join the RELIEF AI network
+          </div>
+
         </div>
 
-        <div className="info-banner demo" role="note">
-          <span aria-hidden="true">⚠️</span>
-          <span><strong>Demo Registration Only.</strong> No data is saved or transmitted.</span>
-        </div>
-
-        <form onSubmit={handleSubmit} noValidate aria-label="Volunteer registration form">
-
-          <div className="form-row">
-            <div className="form-group" style={{ margin: 0 }}>
-              <label className="form-label" htmlFor="vol-name">Full name <span className="req">*</span></label>
-              <input id="vol-name" className={`form-input${errors.fullName ? ' input-error' : ''}`} type="text"
-                placeholder="Nimal Perera" value={form.fullName} onChange={e => set('fullName', e.target.value)} autoComplete="name" />
-              {errors.fullName && <span className="form-error" role="alert">{errors.fullName}</span>}
-            </div>
-            <div className="form-group" style={{ margin: 0 }}>
-              <label className="form-label" htmlFor="vol-nic">NIC / Passport</label>
-              <input id="vol-nic" className="form-input" type="text"
-                placeholder="981234567V" value={form.nic} onChange={e => set('nic', e.target.value)} />
-            </div>
+        {error && (
+          <div
+            className="form-error"
+            role="alert"
+            style={{ marginBottom: '1rem' }}
+          >
+            {error}
           </div>
+        )}
 
-          <div className="form-row" style={{ marginTop: '0.1rem' }}>
-            <div className="form-group" style={{ margin: 0 }}>
-              <label className="form-label" htmlFor="vol-email">Email <span className="req">*</span></label>
-              <input id="vol-email" className={`form-input${errors.email ? ' input-error' : ''}`} type="email"
-                placeholder="you@example.com" value={form.email} onChange={e => set('email', e.target.value)} autoComplete="email" />
-              {errors.email && <span className="form-error" role="alert">{errors.email}</span>}
-            </div>
-            <div className="form-group" style={{ margin: 0 }}>
-              <label className="form-label" htmlFor="vol-phone">Phone <span className="req">*</span></label>
-              <input id="vol-phone" className={`form-input${errors.phone ? ' input-error' : ''}`} type="tel"
-                placeholder="+94 7XX XXX XXX" value={form.phone} onChange={e => set('phone', e.target.value)} autoComplete="tel" />
-              {errors.phone && <span className="form-error" role="alert">{errors.phone}</span>}
-            </div>
-          </div>
-
-          <div className="form-row" style={{ marginTop: '0.1rem' }}>
-            <div className="form-group" style={{ margin: 0 }}>
-              <label className="form-label" htmlFor="vol-district">District <span className="req">*</span></label>
-              <select id="vol-district" className={`form-select${errors.district ? ' input-error' : ''}`}
-                value={form.district} onChange={e => set('district', e.target.value)}>
-                <option value="" disabled>Select district…</option>
-                {DISTRICTS.map(d => <option key={d} value={d}>{d}</option>)}
-              </select>
-              {errors.district && <span className="form-error" role="alert">{errors.district}</span>}
-            </div>
-            <div className="form-group" style={{ margin: 0 }}>
-              <label className="form-label" htmlFor="vol-skill">Primary skill <span className="req">*</span></label>
-              <select id="vol-skill" className={`form-select${errors.skill ? ' input-error' : ''}`}
-                value={form.skill} onChange={e => set('skill', e.target.value)}>
-                <option value="" disabled>Select skill…</option>
-                {SKILLS.map(s => <option key={s} value={s}>{s}</option>)}
-              </select>
-              {errors.skill && <span className="form-error" role="alert">{errors.skill}</span>}
-            </div>
-          </div>
-
-          <div className="form-group" style={{ marginTop: '0.1rem' }}>
-            <label className="form-label" htmlFor="vol-exp">Experience / Notes</label>
-            <textarea id="vol-exp" className="form-textarea" rows={3}
-              placeholder="Briefly describe relevant experience, certifications, or languages spoken."
-              value={form.experience} onChange={e => set('experience', e.target.value)} />
-          </div>
+        <form onSubmit={handleSubmit}>
 
           <div className="form-group">
-            <label className="form-label" htmlFor="vol-avail">Availability</label>
-            <select id="vol-avail" className="form-select"
-              value={form.availability} onChange={e => set('availability', e.target.value)}>
-              <option value="">Select availability…</option>
-              <option value="full-time">Full-time (crisis period)</option>
-              <option value="weekends">Weekends only</option>
-              <option value="on-call">On-call</option>
-              <option value="flexible">Flexible</option>
-            </select>
-          </div>
 
-          <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'flex-start', marginBottom: '1.25rem' }}>
-            <input id="vol-terms" type="checkbox" checked={form.agreeTerms}
-              onChange={e => set('agreeTerms', e.target.checked)}
-              style={{ marginTop: 3, flexShrink: 0, accentColor: 'var(--teal)' }} />
-            <label htmlFor="vol-terms" className="form-hint" style={{ color: 'var(--text-body)', cursor: 'pointer' }}>
-              I agree to the RELIEF AI volunteer code of conduct and understand that my information
-              will only be used for disaster response coordination. <strong>(Demo — no data stored.)</strong>
+            <label
+              className="form-label"
+              htmlFor="register-role"
+            >
+              Account Type
             </label>
-          </div>
-          {errors.agreeTerms && <span className="form-error" role="alert" style={{ display: 'block', marginTop: '-1rem', marginBottom: '1rem' }}>{errors.agreeTerms}</span>}
 
-          <button type="submit" className="btn btn-teal btn-full btn-lg">
-            🤝 Submit Application
+            <select
+              id="register-role"
+              className="form-select"
+              value={form.role}
+              onChange={e => set('role', e.target.value)}
+            >
+              <option value="Victim">Citizen</option>
+              <option value="Volunteer">Volunteer</option>
+              <option value="Donor">Donor</option>
+            </select>
+
+          </div>
+
+          {[
+            ['fullName', 'Full Name', 'text', 100, 'name'],
+            ['email', 'Email Address', 'email', 255, 'email'],
+            ['phone', 'Phone Number', 'tel', 20, 'tel'],
+            ['password', 'Password', 'password', 100, 'new-password'],
+            ['confirmPassword', 'Confirm Password', 'password', 100, 'new-password']
+          ].map(([field, label, type, maxLength, autoComplete]) => (
+
+            <div className="form-group" key={field}>
+
+              <label
+                className="form-label"
+                htmlFor={field}
+              >
+                {label}
+
+                {field !== 'phone' && (
+                  <span className="req"> *</span>
+                )}
+              </label>
+
+              <input
+                id={field}
+                className="form-input"
+                type={type}
+                value={form[field]}
+                maxLength={maxLength}
+                autoComplete={autoComplete}
+                required={field !== 'phone'}
+                onChange={e => set(field, e.target.value)}
+              />
+
+              {field === 'password' && (
+                <span className="form-hint">
+                  Minimum 8 characters with uppercase,
+                  lowercase, number and special character.
+                </span>
+              )}
+
+            </div>
+
+          ))}
+
+          <button
+            type="submit"
+            className="btn btn-teal btn-full btn-lg"
+            disabled={loading}
+          >
+            {loading
+              ? 'Creating account...'
+              : 'Create Account →'}
           </button>
+
         </form>
 
         <hr className="divider" />
+
         <p className="text-center text-sm text-muted">
           Already registered?{' '}
-          <Link to="/sign-in" className="text-teal font-bold" style={{ textDecoration: 'underline' }}>Sign in</Link>
+
+          <Link
+            to="/sign-in"
+            className="text-teal font-bold"
+          >
+            Sign In
+          </Link>
         </p>
+
       </div>
     </div>
   );
