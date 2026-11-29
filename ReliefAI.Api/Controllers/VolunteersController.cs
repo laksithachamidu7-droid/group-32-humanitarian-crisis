@@ -56,6 +56,20 @@ namespace ReliefAI.Api.Controllers
         return Forbid();
     }
 }
+            var targetUser = await _context.Users
+     .AsNoTracking()
+     .Include(u => u.Role)
+     .FirstOrDefaultAsync(u => u.UserId == dto.UserId);
+
+            if (targetUser == null)
+            {
+                return NotFound("User not found.");
+            }
+
+            if (targetUser.Role?.RoleName != "Volunteer")
+            {
+                return BadRequest("User must have the Volunteer role.");
+            }
             var exists = await _context.Volunteers
                 .AnyAsync(v => v.UserId == dto.UserId);
 

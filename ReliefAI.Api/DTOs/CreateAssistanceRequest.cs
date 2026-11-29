@@ -10,6 +10,9 @@ public class CreateAssistanceRequest
 
     [Required]
     [StringLength(30)]
+    [RegularExpression(
+    @"(?i)\A(Critical|High|Medium|Low)\z",
+    ErrorMessage = "Invalid urgency. Allowed values: Critical, High, Medium, Low.")]
     public string Urgency { get; set; } = string.Empty;
 
     [Required]
