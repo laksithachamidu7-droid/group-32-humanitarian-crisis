@@ -14,6 +14,8 @@ namespace ReliefAI.Api.Data
 
         public DbSet<Shelter> Shelters { get; set; }
 
+        public DbSet<Volunteer> Volunteers { get; set; }
+
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
             base.OnModelCreating(modelBuilder);
@@ -45,6 +47,27 @@ namespace ReliefAI.Api.Data
                 entity.Property(s => s.CurrentOccupancy)
                     .HasDefaultValue(0);
             });
+         modelBuilder.Entity<Volunteer>(entity =>
+{
+    entity.ToTable("Volunteers");
+
+    entity.HasKey(v => v.VolunteerId);
+
+    entity.HasIndex(v => v.UserId)
+        .IsUnique();
+
+    entity.Property(v => v.UserId)
+        .IsRequired();
+
+    entity.Property(v => v.Skills)
+        .HasMaxLength(300);
+
+    entity.Property(v => v.Availability)
+        .HasMaxLength(50);
+
+    entity.Property(v => v.Location)
+        .HasMaxLength(200);
+});
         }
     }
 }
