@@ -100,6 +100,8 @@ builder.Services.AddDbContext<ReliefAIDbContext>(options =>
     )
 );
 
+builder.Services.AddScoped<ReliefAI.Api.Services.AIRecommendationService>();
+
 var app = builder.Build();
 app.UseExceptionHandler();
 
