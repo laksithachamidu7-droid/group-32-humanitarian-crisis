@@ -1071,3 +1071,66 @@ input, select, textarea { font-family: inherit; }
   .topbar-nav { display: none; }
   .topbar-actions .btn { display: none; }
 }
+
+/* AI Recommendation Results */
+
+.ai-results {
+  margin-top: 1.5rem;
+}
+
+.ai-result-priority {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  margin-bottom: 0.75rem;
+}
+
+.ai-results-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 1rem;
+  margin: 1.25rem 0;
+}
+
+.ai-result-group {
+  min-width: 0;
+  padding: 1rem;
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+}
+
+.ai-result-group h4,
+.ai-history h4 {
+  font-size: 0.9rem;
+  color: var(--text-primary);
+  margin-bottom: 0.75rem;
+}
+
+.ai-result-list {
+  padding-left: 1.2rem;
+  font-size: 0.85rem;
+  line-height: 1.7;
+  overflow-wrap: anywhere;
+}
+
+.ai-history {
+  margin-top: 1.5rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--border);
+}
+
+.ai-history-item {
+  display: block;
+  margin-bottom: 0.5rem;
+  max-width: 100%;
+  white-space: normal;
+  text-align: left;
+}
+
+@media (min-width: 992px) {
+  .ai-results-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}

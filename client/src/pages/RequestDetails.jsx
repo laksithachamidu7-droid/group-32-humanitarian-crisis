@@ -6,6 +6,7 @@ import {
 } from 'react-router-dom';
 
 import { useAuth } from '../context/AuthContext';
+import AIRecommendation from '../components/AIRecommendation';
 
 import {
   getAllRequests,
@@ -360,19 +361,11 @@ export default function RequestDetails() {
 
               {isAdmin && (
 
-                <div className="detail-card ai-card detail-ai-card">
-
-                  <div className="detail-card-title">
-                    🤖 AI Priority Recommendation
-                  </div>
-
-                  <div className="info-banner info">
-                    AI recommendations are currently
-                    unavailable. Review the reported
-                    urgency and situation details manually.
-                  </div>
-
-                </div>
+                <AIRecommendation
+                  key={request.id}
+                  requestId={request.id}
+                  token={token}
+                />
 
               )}
 
